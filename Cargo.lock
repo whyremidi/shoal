@@ -393,6 +393,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "assert_cmd",
  "clap",
+ "png",
  "predicates",
  "riv-format",
  "riv-player",

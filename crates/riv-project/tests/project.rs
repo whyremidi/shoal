@@ -96,3 +96,147 @@ fn schema_names_phase1_types() {
         .iter()
         .any(|p| p.name == "width"));
 }
+
+#[test]
+fn missing_manifest_is_an_error() {
+    let dir = temp_project();
+    fs::remove_file(dir.join("rive-stack.toml")).unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "manifest.missing" && d.is_error()));
+}
+
+#[test]
+fn invalid_manifest_is_an_error() {
+    let dir = temp_project();
+    fs::write(dir.join("rive-stack.toml"), "not a key value pair\n").unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "manifest.parse" && d.is_error()));
+}
+
+#[test]
+fn starter_artboard_keeps_size_and_fill() {
+    let dir = temp_project();
+    let compiled = compile_project(&dir);
+    let board = compiled
+        .file
+        .objects
+        .iter()
+        .find(|o| o.type_key == 1)
+        .expect("artboard");
+    assert_eq!(board.name(), Some("Main"));
+    assert_eq!(
+        board.property(7).and_then(|p| p.value.as_f32()),
+        Some(400.0)
+    );
+    assert_eq!(
+        board.property(8).and_then(|p| p.value.as_f32()),
+        Some(400.0)
+    );
+    let color = compiled
+        .file
+        .objects
+        .iter()
+        .find(|o| o.type_key == 18)
+        .and_then(|o| o.property(37))
+        .and_then(|p| p.value.as_color());
+    assert_eq!(color, Some(0xFF3366FF));
+}
+
+#[test]
+fn schema_search_and_filters() {
+    let search = lookup_schema(&SchemaQuery {
+        name: None,
+        search: Some("rect".into()),
+        animatable: false,
+        bindable: false,
+    });
+    assert_eq!(search.types.len(), 1);
+    assert_eq!(search.types[0].name, "Rectangle");
+
+    let animatable = lookup_schema(&SchemaQuery {
+        name: Some("Artboard".into()),
+        search: None,
+        animatable: true,
+        bindable: false,
+    });
+    assert!(animatable.types[0]
+        .properties
+        .iter()
+        .all(|property| property.animatable));
+    assert!(animatable.types[0]
+        .properties
+        .iter()
+        .any(|property| property.name == "width"));
+    assert!(!animatable.types[0]
+        .properties
+        .iter()
+        .any(|property| property.name == "name"));
+
+    let missing = lookup_schema(&SchemaQuery {
+        name: Some("NotAType".into()),
+        search: None,
+        animatable: false,
+        bindable: false,
+    });
+    assert!(missing.types.is_empty());
+}
+
+#[test]
+fn import_preserves_unknown_objects_and_reports_them() {
+    let dir = temp_project();
+    let project = dir.join("imported");
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/corpus/paintless_trim.riv");
+    let report = riv_project::import_riv(&project, &fixture).expect("import");
+    assert!(project.join("preserved/source.riv").exists());
+    assert_eq!(
+        fs::read(project.join("preserved/source.riv")).unwrap(),
+        fs::read(&fixture).unwrap()
+    );
+    assert!(report
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "import.preserved"));
+    let warnings: Vec<_> = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == "import.unauthored")
+        .map(|d| d.message.clone())
+        .collect();
+    assert!(warnings.iter().any(|message| message.contains("Stroke")));
+    assert!(warnings.iter().any(|message| message.contains("TrimPath")));
+    assert!(warnings.iter().any(|message| message.contains("type 94")));
+
+    let compiled = compile_project(&project);
+    assert!(compiled
+        .diagnostics
+        .iter()
+        .all(|diagnostic| !diagnostic.is_error()));
+    assert_eq!(compiled.file.objects, report.file.objects);
+}
+
+#[test]
+fn unreadable_preserved_import_is_an_error() {
+    let dir = temp_project();
+    fs::create_dir_all(dir.join("preserved")).unwrap();
+    fs::write(dir.join("preserved/source.riv"), b"not-a-riv").unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "import.preserved_unreadable" && d.is_error()));
+}
+
+#[test]
+fn missing_scene_is_reported() {
+    let dir = temp_project();
+    fs::remove_file(dir.join("scene/main.rml")).unwrap();
+    let scene = parse_project_rml(&dir);
+    assert!(scene.diagnostics.iter().any(|d| d.is_error()));
+}

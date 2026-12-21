@@ -101,3 +101,44 @@ impl Writer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn varuint_round_trips_boundary_values() {
+        for value in [0, 1, 127, 128, 255, 16383, 16384, u32::MAX as u64, u64::MAX] {
+            let mut writer = Writer::new();
+            writer.write_varuint(value);
+            let mut reader = Reader::new(&writer.bytes);
+            assert_eq!(reader.read_varuint().unwrap(), value, "value {value}");
+            assert!(reader.is_empty());
+        }
+    }
+
+    #[test]
+    fn truncated_varuint_is_an_error() {
+        let mut reader = Reader::new(&[0x80]);
+        let err = reader.read_varuint().unwrap_err();
+        assert!(err.message.contains("ended"));
+    }
+
+    #[test]
+    fn overlong_varuint_is_an_error() {
+        let bytes = [0x80; 11];
+        let mut reader = Reader::new(&bytes);
+        let err = reader.read_varuint().unwrap_err();
+        assert!(err.message.contains("too long") || err.message.contains("ended"));
+    }
+
+    #[test]
+    fn little_endian_integers_and_floats_round_trip() {
+        let mut writer = Writer::new();
+        writer.write_u32(0xAABBCCDD);
+        writer.write_f32(12.5);
+        let mut reader = Reader::new(&writer.bytes);
+        assert_eq!(reader.read_u32().unwrap(), 0xAABBCCDD);
+        assert_eq!(reader.read_f32().unwrap(), 12.5);
+    }
+}

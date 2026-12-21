@@ -55,6 +55,89 @@ fn screenshot_writes_png_when_runtime_linked() {
     assert_eq!(json["result"]["path"], png.display().to_string());
     let bytes = fs::read(&png).unwrap();
     assert!(bytes.starts_with(&[0x89, b'P', b'N', b'G']));
+    assert_eq!(json["result"]["width"], 400);
+    assert_eq!(json["result"]["height"], 400);
+    let decoder = png::Decoder::new(std::io::Cursor::new(&bytes));
+    let mut reader = decoder.read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!(info.width, 400);
+    assert_eq!(info.height, 400);
+    let colors: std::collections::BTreeSet<_> = pixels[..info.buffer_size()]
+        .chunks_exact(4)
+        .map(|px| (px[0], px[1], px[2], px[3]))
+        .collect();
+    assert!(
+        colors.len() > 1,
+        "screenshot should contain the starter fill, not a blank frame"
+    );
+    assert!(colors.iter().any(|px| px.0 == 51 && px.1 == 102 && px.2 == 255));
+
+    let again = dir.join("again.png");
+    assert!(Command::new(bin())
+        .args([
+            "screenshot",
+            project.to_str().unwrap(),
+            "--output",
+            again.to_str().unwrap()
+        ])
+        .status()
+        .unwrap()
+        .success());
+    assert_eq!(fs::read(&png).unwrap(), fs::read(&again).unwrap());
+}
+
+#[test]
+fn screenshot_honors_explicit_size() {
+    if !riv_player::Player::runtime_linked() {
+        return;
+    }
+    let (dir, project) = temp_project();
+    let png_path = dir.join("small.png");
+    let output = Command::new(bin())
+        .args([
+            "screenshot",
+            project.to_str().unwrap(),
+            "--output",
+            png_path.to_str().unwrap(),
+            "--width",
+            "64",
+            "--height",
+            "64",
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let json: serde_json::Value =
+        serde_json::from_str(String::from_utf8_lossy(&output.stdout).trim()).unwrap();
+    assert_eq!(json["result"]["width"], 64);
+    assert_eq!(json["result"]["height"], 64);
+}
+
+#[test]
+fn screenshot_missing_project_fails() {
+    let dir = std::env::temp_dir().join(format!(
+        "rive-stack-shot-missing-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    let png = dir.join("out.png");
+    let output = Command::new(bin())
+        .args([
+            "screenshot",
+            dir.join("nope").to_str().unwrap(),
+            "--output",
+            png.to_str().unwrap(),
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!png.exists());
 }
 
 #[test]
