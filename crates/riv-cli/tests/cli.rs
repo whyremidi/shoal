@@ -124,6 +124,19 @@ fn json_failure_includes_error_message() {
             .unwrap_or(false)),
         "JSON failure should include the error: {json}"
     );
+    assert!(
+        diagnostics
+            .iter()
+            .all(|diagnostic| diagnostic["message"] != "inspected"),
+        "failed inspect must not report the success text: {json}"
+    );
+    assert!(
+        diagnostics.iter().any(|diagnostic| diagnostic["message"]
+            .as_str()
+            .map(|message| message.contains("inspect failed") || message.contains("manifest"))
+            .unwrap_or(false)),
+        "failed inspect diagnostic should describe the failure: {json}"
+    );
 }
 
 #[test]
@@ -313,6 +326,87 @@ fn export_refuses_splash_artboard_name() {
     let json: serde_json::Value =
         serde_json::from_str(String::from_utf8(output.stdout).unwrap().trim()).unwrap();
     assert_eq!(json["ok"], false);
+}
+
+#[test]
+fn starter_export_is_splash_free_under_narrowed_rule() {
+    let dir = temp_dir("starter-splash");
+    let project = dir.join("proj");
+    assert!(Command::new(bin())
+        .args(["create", project.to_str().unwrap()])
+        .status()
+        .unwrap()
+        .success());
+    let riv = dir.join("starter.riv");
+    assert!(Command::new(bin())
+        .args([
+            "export",
+            project.to_str().unwrap(),
+            "--output",
+            riv.to_str().unwrap()
+        ])
+        .status()
+        .unwrap()
+        .success());
+    let file = riv_format::read_riv(&fs::read(&riv).unwrap()).unwrap();
+    assert!(riv_format::splash_findings(&file).is_empty());
+    assert!(!file
+        .objects
+        .iter()
+        .any(|object| object.type_key == riv_format::TYPE_MANIFEST_ASSET));
+}
+
+#[test]
+fn import_export_preserves_text_language_no_assets() {
+    import_export_keeps_objects("text_language_no_assets.riv");
+}
+
+#[test]
+fn import_export_preserves_watermark_playback_test() {
+    import_export_keeps_objects("watermark_playback_test.riv");
+}
+
+fn import_export_keeps_objects(name: &str) {
+    let dir = temp_dir(name);
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/corpus")
+        .join(name);
+    let project = dir.join("imported");
+    let imported = Command::new(bin())
+        .args([
+            "import",
+            fixture.to_str().unwrap(),
+            "--project",
+            project.to_str().unwrap(),
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let exported = dir.join("round.riv");
+    let output = Command::new(bin())
+        .args([
+            "export",
+            project.to_str().unwrap(),
+            "--output",
+            exported.to_str().unwrap(),
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "export of {name} failed: {} {}",
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let original = riv_format::read_riv(&fs::read(&fixture).unwrap()).unwrap();
+    let round = riv_format::read_riv(&fs::read(&exported).unwrap()).unwrap();
+    assert_eq!(original.objects, round.objects, "{name} lost objects");
 }
 
 #[test]

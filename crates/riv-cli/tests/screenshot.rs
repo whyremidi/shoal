@@ -116,6 +116,59 @@ fn screenshot_honors_explicit_size() {
 }
 
 #[test]
+fn screenshot_extreme_size_returns_error() {
+    let (dir, project) = temp_project();
+    let png = dir.join("huge.png");
+    let output = Command::new(bin())
+        .args([
+            "screenshot",
+            project.to_str().unwrap(),
+            "--output",
+            png.to_str().unwrap(),
+            "--width",
+            "4294967295",
+            "--height",
+            "4294967295",
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!png.exists());
+    let json: serde_json::Value =
+        serde_json::from_str(String::from_utf8_lossy(&output.stdout).trim()).unwrap();
+    assert_eq!(json["ok"], false);
+    let diagnostics = json["diagnostics"].as_array().expect("diagnostics array");
+    assert!(
+        diagnostics.iter().any(|diagnostic| diagnostic["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("exceeds")
+            || diagnostic["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("too large")),
+        "extreme screenshot size should be a normal error: {json}"
+    );
+
+    let wide = Command::new(bin())
+        .args([
+            "screenshot",
+            project.to_str().unwrap(),
+            "--output",
+            dir.join("wide.png").to_str().unwrap(),
+            "--width",
+            "4294967295",
+            "--height",
+            "2",
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(wide.status.code(), Some(1));
+}
+
+#[test]
 fn screenshot_missing_project_fails() {
     let dir = std::env::temp_dir().join(format!(
         "rive-stack-shot-missing-{}",

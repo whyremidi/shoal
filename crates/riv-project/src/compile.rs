@@ -2,8 +2,9 @@ use crate::diagnostic::Diagnostic;
 use crate::manifest::load_manifest;
 use crate::rml::{parse_project_rml, RmlNode};
 use riv_format::{
-    FieldKind, PropertyValue, RivFile, RivObject, FORMAT_MAJOR, FORMAT_MINOR, PROP_COLOR, PROP_HEIGHT,
-    PROP_NAME, PROP_ORIGIN_X_ARTBOARD, PROP_ORIGIN_Y_ARTBOARD, PROP_PARENT_ID, PROP_PATH_HEIGHT,
+    is_inserted_splash_name, is_splash_authoring_type, FieldKind, PropertyValue, RivFile,
+    RivObject, FORMAT_MAJOR, FORMAT_MINOR, PROP_COLOR, PROP_HEIGHT, PROP_NAME,
+    PROP_ORIGIN_X_ARTBOARD, PROP_ORIGIN_Y_ARTBOARD, PROP_PARENT_ID, PROP_PATH_HEIGHT,
     PROP_PATH_ORIGIN_X, PROP_PATH_ORIGIN_Y, PROP_PATH_WIDTH, PROP_WIDTH, PROP_X, PROP_Y,
     TYPE_ARTBOARD, TYPE_BACKBOARD, TYPE_FILL, TYPE_RECTANGLE, TYPE_SHAPE, TYPE_SOLID_COLOR,
 };
@@ -14,6 +15,8 @@ pub struct CompiledProject {
     pub file: RivFile,
     pub diagnostics: Vec<Diagnostic>,
     pub default_artboard: String,
+    /// True when compile reused `preserved/source.riv` from import.
+    pub imported: bool,
 }
 
 pub fn compile_project(project: &Path) -> CompiledProject {
@@ -25,6 +28,7 @@ pub fn compile_project(project: &Path) -> CompiledProject {
                 file: RivFile::new_empty(),
                 diagnostics: errs,
                 default_artboard: "Main".into(),
+                imported: false,
             };
         }
     };
@@ -44,6 +48,7 @@ pub fn compile_project(project: &Path) -> CompiledProject {
                     file,
                     diagnostics,
                     default_artboard: manifest.default_artboard,
+                    imported: true,
                 };
             }
             None => diagnostics.push(Diagnostic::error(
@@ -79,6 +84,10 @@ pub fn compile_project(project: &Path) -> CompiledProject {
         ));
     }
 
+    for root in &scene.roots {
+        refuse_authored_splash(root, &mut diagnostics);
+    }
+
     for artboard in artboards {
         compile_artboard(artboard, &mut file, &mut diagnostics);
     }
@@ -104,6 +113,38 @@ pub fn compile_project(project: &Path) -> CompiledProject {
         file,
         diagnostics,
         default_artboard: manifest.default_artboard,
+        imported: false,
+    }
+}
+
+fn refuse_authored_splash(node: &RmlNode, diagnostics: &mut Vec<Diagnostic>) {
+    if is_splash_authoring_type(&node.name) {
+        diagnostics.push(Diagnostic::error(
+            "splash.authored",
+            node.file.clone(),
+            node.line,
+            node.column,
+            format!(
+                "refusing to author {} because this stack does not insert splash, watermark, or Rive branding",
+                node.name
+            ),
+        ));
+    }
+    if let Some(name) = node.attrs.get("name") {
+        if is_inserted_splash_name(name) {
+            diagnostics.push(Diagnostic::error(
+                "splash.authored",
+                node.file.clone(),
+                node.line,
+                node.column,
+                format!(
+                    "refusing to author name {name} because this stack does not insert splash, watermark, or Rive branding"
+                ),
+            ));
+        }
+    }
+    for child in &node.children {
+        refuse_authored_splash(child, diagnostics);
     }
 }
 
