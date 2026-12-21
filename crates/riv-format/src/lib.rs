@@ -12,7 +12,9 @@ pub use model::{
 };
 pub use property_fields::type_name;
 pub use reader::{read_riv, ReadError};
-pub use splash::{splash_findings, SplashFinding};
+pub use splash::{
+    is_inserted_splash_name, is_splash_authoring_type, splash_findings, SplashFinding,
+};
 pub use writer::write_riv;
 
 pub const TYPE_ARTBOARD: u16 = 1;
@@ -42,5 +44,6 @@ pub const PROP_PATH_HEIGHT: u16 = 21;
 pub const PROP_COLOR: u16 = 37;
 pub const PROP_PATH_ORIGIN_X: u16 = 123;
 pub const PROP_PATH_ORIGIN_Y: u16 = 124;
+pub const PROP_FILE_BYTES: u16 = 212;
 pub const PROP_CDN_UUID: u16 = 359;
 pub const PROP_SIGNATURE: u16 = 911;

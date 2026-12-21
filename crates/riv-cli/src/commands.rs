@@ -95,7 +95,7 @@ pub fn inspect(path: &Path, json_out: bool) -> u8 {
             "objects": objects,
             "problems": problems,
         }),
-        "inspected",
+        if ok { "inspected" } else { "inspect failed" },
         if ok { 0 } else { 1 },
     )
 }
@@ -173,17 +173,32 @@ pub fn export(path: &Path, output: &Path, json_out: bool) -> u8 {
             1,
         );
     }
-    let findings = splash_findings(&compiled.file);
-    if !findings.is_empty() {
-        return emit(
-            json_out,
-            false,
-            "export",
-            compiled.diagnostics,
-            json!({}),
-            "refusing to export a file with splash findings",
-            1,
-        );
+    // Imported files keep their original objects, including a ManifestAsset or
+    // an ordinary artboard name. Splash findings on those files are warnings.
+    // Authored projects must not write splash this stack would be inserting.
+    if !compiled.imported {
+        let findings = splash_findings(&compiled.file);
+        if !findings.is_empty() {
+            let mut diagnostics = compiled.diagnostics;
+            for finding in findings {
+                diagnostics.push(Diagnostic::error(
+                    "splash.refused",
+                    path.display().to_string(),
+                    1,
+                    1,
+                    finding.reason,
+                ));
+            }
+            return emit(
+                json_out,
+                false,
+                "export",
+                diagnostics,
+                json!({}),
+                "refusing to export a file with splash findings",
+                1,
+            );
+        }
     }
     let bytes = write_riv(&compiled.file);
     if let Err(err) = fs::write(output, &bytes) {
@@ -209,6 +224,11 @@ pub fn screenshot(
     seed: u32,
     json_out: bool,
 ) -> u8 {
+    if let (Some(width), Some(height)) = (width, height) {
+        if let Err(err) = riv_player::validate_screenshot_size(width, height) {
+            return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
+        }
+    }
     let bytes = match load_riv_bytes(path) {
         Ok(bytes) => bytes,
         Err(message) => {
@@ -232,6 +252,9 @@ pub fn screenshot(
     let (art_w, art_h) = player.artboard_size().unwrap_or((400.0, 400.0));
     let width = width.unwrap_or(art_w.max(1.0) as u32);
     let height = height.unwrap_or(art_h.max(1.0) as u32);
+    if let Err(err) = riv_player::validate_screenshot_size(width, height) {
+        return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
+    }
     match player.screenshot(time, width, height, seed) {
         Ok(frame) => {
             if let Err(err) = write_png(output, &frame) {

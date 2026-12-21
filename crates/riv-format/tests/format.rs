@@ -212,7 +212,7 @@ fn corpus_rewrite_is_readable_and_stable() {
 }
 
 #[test]
-fn splash_findings_flag_manifest_assets_and_branding_names() {
+fn splash_findings_ignore_manifest_assets_and_ordinary_rive_names() {
     let mut clean = RivFile::new_empty();
     let mut board = RivObject::new(riv_format::TYPE_ARTBOARD);
     board.set(
@@ -231,11 +231,35 @@ fn splash_findings_flag_manifest_assets_and_branding_names() {
     );
     assert!(!riv_format::splash_findings(&branded).is_empty());
 
+    let mut ordinary = clean.clone();
+    ordinary.objects[0].set(
+        riv_format::PROP_NAME,
+        FieldKind::Bytes,
+        PropertyValue::Bytes(b"NuRiveWordmark01".to_vec()),
+    );
+    assert!(riv_format::splash_findings(&ordinary).is_empty());
+
     let mut manifest = RivFile::new_empty();
     manifest
         .objects
         .push(RivObject::new(riv_format::TYPE_MANIFEST_ASSET));
-    assert!(!riv_format::splash_findings(&manifest).is_empty());
+    assert!(riv_format::splash_findings(&manifest).is_empty());
+}
+
+#[test]
+fn splash_findings_flag_enabled_watermark_section() {
+    let mut file = RivFile::new_empty();
+    file.objects
+        .push(RivObject::new(riv_format::TYPE_MANIFEST_ASSET));
+    let mut contents = RivObject::new(riv_format::TYPE_FILE_ASSET_CONTENTS);
+    // section id 2, size 3, version 1, flags 1, artboard index 0
+    contents.set(
+        riv_format::PROP_FILE_BYTES,
+        FieldKind::Bytes,
+        PropertyValue::Bytes(vec![2, 3, 1, 1, 0]),
+    );
+    file.objects.push(contents);
+    assert!(!riv_format::splash_findings(&file).is_empty());
 }
 
 #[test]
