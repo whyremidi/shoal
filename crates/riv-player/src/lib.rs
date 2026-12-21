@@ -1,0 +1,116 @@
+use riv_format::{read_riv, splash_findings, RivFile, TYPE_SCRIPT_ASSET, TYPE_SHADER_ASSET};
+use riv_runtime::{runtime_available, NativePlayer, RuntimeError};
+
+#[derive(Clone, Debug)]
+pub struct SignatureDiagnostic {
+    pub code: String,
+    pub message: String,
+}
+
+pub struct Player {
+    native: NativePlayer,
+    bytes: Vec<u8>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl Player {
+    pub fn load(bytes: &[u8]) -> Result<Self, RuntimeError> {
+        let native = NativePlayer::load(bytes)?;
+        Ok(Self {
+            native,
+            bytes: bytes.to_vec(),
+        })
+    }
+
+    pub fn runtime_linked() -> bool {
+        runtime_available()
+    }
+
+    pub fn artboard_count(&self) -> usize {
+        self.native.artboard_count()
+    }
+
+    pub fn artboard_name(&self, index: usize) -> Option<String> {
+        self.native.artboard_name(index)
+    }
+
+    pub fn artboard_size(&self) -> Result<(f32, f32), RuntimeError> {
+        self.native.artboard_size()
+    }
+
+    pub fn play(&mut self) -> Result<(), RuntimeError> {
+        self.native.advance(0.0)
+    }
+
+    pub fn pause(&self) {}
+
+    pub fn seek(&mut self, seconds: f32) -> Result<(), RuntimeError> {
+        self.native.seek(seconds)
+    }
+
+    pub fn signature_diagnostics(&self) -> Vec<SignatureDiagnostic> {
+        let Ok(file) = read_riv(&self.bytes) else {
+            return Vec::new();
+        };
+        signature_diagnostics(&file)
+    }
+
+    pub fn screenshot(
+        &mut self,
+        time: f32,
+        width: u32,
+        height: u32,
+        seed: u32,
+    ) -> Result<Frame, RuntimeError> {
+        self.native.seek(time)?;
+        let rgba = self.native.draw_rgba(width, height, seed, time)?;
+        Ok(Frame {
+            width,
+            height,
+            rgba,
+        })
+    }
+}
+
+pub fn signature_diagnostics(file: &RivFile) -> Vec<SignatureDiagnostic> {
+    let mut out = Vec::new();
+    let has_script = file.objects.iter().any(|o| o.type_key == TYPE_SCRIPT_ASSET);
+    let has_shader = file.objects.iter().any(|o| o.type_key == TYPE_SHADER_ASSET);
+    if has_script {
+        out.push(SignatureDiagnostic {
+            code: "signature.luau".into(),
+            message: "file contains Luau; official product runtimes need a valid Rive signature. This stack does not claim a signature.".into(),
+        });
+    }
+    if has_shader {
+        out.push(SignatureDiagnostic {
+            code: "signature.shader".into(),
+            message: "file contains shaders; official product runtimes need a valid Rive signature. This stack does not claim a signature.".into(),
+        });
+    }
+    for finding in splash_findings(file) {
+        out.push(SignatureDiagnostic {
+            code: "splash.present".into(),
+            message: finding.reason,
+        });
+    }
+    out
+}
+
+pub fn write_png(path: &std::path::Path, frame: &Frame) -> Result<(), String> {
+    let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
+    let mut encoder = png::Encoder::new(file, frame.width, frame.height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    writer
+        .write_image_data(&frame.rgba)
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}

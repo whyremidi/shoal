@@ -1,0 +1,10 @@
+/target/
+/out/
+**/*.rs.bk
+.DS_Store
+/evidence/
+/.agents/
+/.claude/
+/.cursor/skills/
+/agent/
+/skills-lock.json

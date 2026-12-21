@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/riv-format",
+  "crates/riv-project",
+  "crates/riv-runtime",
+  "crates/riv-player",
+  "crates/riv-cli",
+  "crates/riv-editor",
+]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2021"
+license = "MIT"

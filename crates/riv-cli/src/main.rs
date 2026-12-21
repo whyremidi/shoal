@@ -1,0 +1,96 @@
+mod commands;
+
+use clap::{Parser, Subcommand};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+#[derive(Parser)]
+#[command(name = "rive-stack", about = "Unofficial tools for .riv files current Rive runtimes can play")]
+struct Cli {
+    #[arg(long, global = true, default_value = "text")]
+    format: String,
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    Create {
+        path: PathBuf,
+    },
+    Verify {
+        path: PathBuf,
+    },
+    Inspect {
+        path: PathBuf,
+    },
+    Schema {
+        name: Option<String>,
+        #[arg(long)]
+        search: Option<String>,
+        #[arg(long)]
+        animatable: bool,
+        #[arg(long)]
+        bindable: bool,
+    },
+    Export {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    Screenshot {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 0.0)]
+        time: f32,
+        #[arg(long)]
+        width: Option<u32>,
+        #[arg(long)]
+        height: Option<u32>,
+        #[arg(long, default_value_t = 1)]
+        seed: u32,
+    },
+    Import {
+        riv: PathBuf,
+        #[arg(long)]
+        project: PathBuf,
+    },
+}
+
+fn main() -> ExitCode {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(err) => {
+            let _ = err.print();
+            let help = matches!(
+                err.kind(),
+                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+            );
+            return ExitCode::from(if help { 0 } else { 2 });
+        }
+    };
+    let json = cli.format == "json";
+    let code = match cli.command {
+        Commands::Create { path } => commands::create(&path, json),
+        Commands::Verify { path } => commands::verify(&path, json),
+        Commands::Inspect { path } => commands::inspect(&path, json),
+        Commands::Schema {
+            name,
+            search,
+            animatable,
+            bindable,
+        } => commands::schema(name, search, animatable, bindable, json),
+        Commands::Export { path, output } => commands::export(&path, &output, json),
+        Commands::Screenshot {
+            path,
+            output,
+            time,
+            width,
+            height,
+            seed,
+        } => commands::screenshot(&path, &output, time, width, height, seed, json),
+        Commands::Import { riv, project } => commands::import(&riv, &project, json),
+    };
+    ExitCode::from(code)
+}

@@ -1,0 +1,8 @@
+[package]
+name = "riv-editor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Phase 2 minimal editor crate. Not implemented in the alpha."
+
+[dependencies]
