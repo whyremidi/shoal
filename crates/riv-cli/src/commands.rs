@@ -306,6 +306,7 @@ fn emit(
     code: u8,
 ) -> u8 {
     if json_out {
+        let diagnostics = json_diagnostics(ok, command, diagnostics, text);
         let payload = json!({
             "ok": ok,
             "command": command,
@@ -332,6 +333,32 @@ fn emit(
     }
     let _ = PathBuf::new();
     code
+}
+
+fn json_diagnostics(
+    ok: bool,
+    command: &str,
+    mut diagnostics: Vec<Diagnostic>,
+    text: &str,
+) -> Vec<Diagnostic> {
+    if ok {
+        return diagnostics;
+    }
+    let message = text.trim();
+    if message.is_empty() {
+        return diagnostics;
+    }
+    if diagnostics.iter().any(|diagnostic| diagnostic.message == message) {
+        return diagnostics;
+    }
+    diagnostics.push(Diagnostic::error(
+        format!("{command}.failed"),
+        "",
+        0,
+        0,
+        message,
+    ));
+    diagnostics
 }
 
 #[allow(dead_code)]

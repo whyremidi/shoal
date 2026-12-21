@@ -106,6 +106,27 @@ fn verify_error_exits_1() {
 }
 
 #[test]
+fn json_failure_includes_error_message() {
+    let output = Command::new(bin())
+        .args(["inspect", "/no/such/rive-stack-project", "--format=json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let json: serde_json::Value =
+        serde_json::from_str(String::from_utf8(output.stdout).unwrap().trim()).unwrap();
+    assert_eq!(json["ok"], false);
+    assert_eq!(json["command"], "inspect");
+    let diagnostics = json["diagnostics"].as_array().expect("diagnostics array");
+    assert!(
+        diagnostics.iter().any(|diagnostic| diagnostic["message"]
+            .as_str()
+            .map(|message| !message.is_empty())
+            .unwrap_or(false)),
+        "JSON failure should include the error: {json}"
+    );
+}
+
+#[test]
 fn import_preserves_fixture() {
     let dir = temp_dir("import");
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
