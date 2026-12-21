@@ -1,0 +1,13 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Bar" x="200" y="200">
+      <Rectangle width="260" height="120"/>
+      <Fill>
+        <LinearGradient startX="-130" startY="0" endX="130" endY="0">
+          <GradientStop colorValue="FF3366FF" position="0"/>
+          <GradientStop colorValue="FFFFCC00" position="1"/>
+        </LinearGradient>
+      </Fill>
+    </Shape>
+  </Artboard>
+</Rive>

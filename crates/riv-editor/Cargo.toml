@@ -3,6 +3,9 @@ name = "riv-editor"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Phase 2 minimal editor crate. Not implemented in the alpha."
+description = "Phase 2 minimal preview editor"
 
 [dependencies]
+riv-format = { path = "../riv-format" }
+riv-player = { path = "../riv-player" }
+riv-project = { path = "../riv-project" }

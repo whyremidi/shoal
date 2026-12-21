@@ -1,0 +1,13 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Mask" x="200" y="200">
+      <Ellipse width="180" height="180"/>
+      <Fill><SolidColor colorValue="00000000"/></Fill>
+    </Shape>
+    <Shape name="Picture" x="200" y="200">
+      <Rectangle width="260" height="160"/>
+      <Fill><SolidColor colorValue="FFFF5533"/></Fill>
+      <ClippingShape source="Mask"/>
+    </Shape>
+  </Artboard>
+</Rive>

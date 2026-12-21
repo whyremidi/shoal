@@ -1,8 +1,16 @@
+#include "rive/animation/linear_animation_instance.hpp"
+#include "rive/animation/state_machine_instance.hpp"
 #include "rive/artboard.hpp"
+#include "rive/assets/file_asset.hpp"
+#include "rive/component.hpp"
 #include "rive/file.hpp"
+#include "rive/file_asset_loader.hpp"
+#include "rive/hit_info.hpp"
 #include "rive/layout.hpp"
 #include "rive/math/aabb.hpp"
 #include "rive/renderer.hpp"
+#include "rive/scene.hpp"
+#include "rive/simple_array.hpp"
 #include "utils/no_op_factory.hpp"
 #include "utils/no_op_renderer.hpp"
 
@@ -16,8 +24,11 @@
 #include <EGL/eglext.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -41,7 +52,92 @@ struct Player
 {
     rcp<File> file;
     std::unique_ptr<ArtboardInstance> artboard;
+    std::unique_ptr<LinearAnimationInstance> animation;
+    std::unique_ptr<StateMachineInstance> machine;
     std::vector<uint8_t> bytes;
+    bool holdPose = false;
+    std::string hitName;
+    rcp<FileAssetLoader> loader;
+};
+
+class DirectoryAssetLoader : public FileAssetLoader
+{
+public:
+    explicit DirectoryAssetLoader(std::string root) : m_root(std::move(root)) {}
+
+    bool loadContents(FileAsset& asset, Span<const uint8_t> inBandBytes, Factory* factory) override
+    {
+        if (!inBandBytes.empty())
+        {
+            return decode(asset, inBandBytes, factory);
+        }
+        if (m_root.empty())
+        {
+            return false;
+        }
+        std::vector<std::filesystem::path> candidates;
+        std::filesystem::path root(m_root);
+        std::string unique = asset.uniqueFilename();
+        std::string named = asset.name();
+        candidates.push_back(root / unique);
+        candidates.push_back(root / "assets" / unique);
+        if (!named.empty())
+        {
+            candidates.push_back(root / named);
+            candidates.push_back(root / "assets" / named);
+        }
+        std::error_code error;
+        if (std::filesystem::is_directory(root, error))
+        {
+            for (const auto& entry : std::filesystem::directory_iterator(root, error))
+            {
+                if (!entry.is_directory())
+                {
+                    continue;
+                }
+                auto filename = entry.path().filename().string();
+                if (filename.size() > 7 && filename.compare(filename.size() - 7, 7, ".assets") == 0)
+                {
+                    candidates.push_back(entry.path() / unique);
+                    if (!named.empty())
+                    {
+                        candidates.push_back(entry.path() / named);
+                    }
+                }
+            }
+        }
+        for (const auto& path : candidates)
+        {
+            std::ifstream input(path, std::ios::binary);
+            if (!input)
+            {
+                continue;
+            }
+            std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+            if (bytes.empty())
+            {
+                continue;
+            }
+            if (decode(asset, Span<const uint8_t>(bytes.data(), bytes.size()), factory))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    bool decode(FileAsset& asset, Span<const uint8_t> bytes, Factory* factory)
+    {
+        SimpleArray<uint8_t> copy(bytes.size());
+        if (!bytes.empty())
+        {
+            std::memcpy(copy.data(), bytes.data(), bytes.size());
+        }
+        return asset.decode(copy, factory);
+    }
+
+    std::string m_root;
 };
 
 bool g_glReady = false;
@@ -177,7 +273,24 @@ extern "C" {
 
 int rive_stack_runtime_available(void) { return 1; }
 
+void* rive_stack_load_with_assets(
+    const uint8_t* bytes,
+    size_t len,
+    const char* asset_dir,
+    char* err,
+    size_t err_len);
+
 void* rive_stack_load(const uint8_t* bytes, size_t len, char* err, size_t err_len)
+{
+    return rive_stack_load_with_assets(bytes, len, nullptr, err, err_len);
+}
+
+void* rive_stack_load_with_assets(
+    const uint8_t* bytes,
+    size_t len,
+    const char* asset_dir,
+    char* err,
+    size_t err_len)
 {
     if (!bytes || len == 0)
     {
@@ -191,7 +304,16 @@ void* rive_stack_load(const uint8_t* bytes, size_t len, char* err, size_t err_le
         factory = g_renderContext.get();
     }
     ImportResult result = ImportResult::success;
-    auto file = File::import(Span<const uint8_t>(bytes, len), factory, &result);
+    rcp<FileAssetLoader> loader;
+    if (asset_dir && asset_dir[0])
+    {
+        loader = make_rcp<DirectoryAssetLoader>(asset_dir);
+    }
+    auto file = File::import(
+        Span<const uint8_t>(bytes, len),
+        factory,
+        &result,
+        loader ? loader.get() : nullptr);
     if (!file || result != ImportResult::success)
     {
         set_error(err, err_len, "official runtime failed to import the file");
@@ -207,8 +329,29 @@ void* rive_stack_load(const uint8_t* bytes, size_t len, char* err, size_t err_le
     player->file = file;
     player->artboard = std::move(artboard);
     player->bytes.assign(bytes, bytes + len);
+    player->loader = std::move(loader);
     player->artboard->advance(0.0f);
     return player;
+}
+
+int rive_stack_select_artboard(void* raw, const char* name)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->file || !name || !name[0])
+    {
+        return 0;
+    }
+    auto artboard = player->file->artboardNamed(name);
+    if (!artboard)
+    {
+        return 0;
+    }
+    player->animation.reset();
+    player->machine.reset();
+    player->holdPose = false;
+    player->artboard = std::move(artboard);
+    player->artboard->advance(0.0f);
+    return 1;
 }
 
 void rive_stack_free(void* raw)
@@ -266,12 +409,151 @@ int rive_stack_seek(void* raw, float seconds)
         return 0;
     }
     File::deterministicMode = true;
+    player->holdPose = false;
+    player->animation.reset();
     player->artboard->reset();
     player->artboard->advance(0.0f);
     if (seconds > 0.0f)
     {
         player->artboard->advance(seconds);
     }
+    return 1;
+}
+
+int rive_stack_apply_animation(void* raw, const char* name, float seconds)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
+    File::deterministicMode = true;
+    player->artboard->reset();
+    player->artboard->advance(0.0f);
+    std::unique_ptr<LinearAnimationInstance> animation;
+    if (name && name[0])
+    {
+        for (size_t i = 0; i < player->artboard->animationCount(); ++i)
+        {
+            if (player->artboard->animationNameAt(i) == name)
+            {
+                animation = player->artboard->animationAt(i);
+                break;
+            }
+        }
+    }
+    else if (player->artboard->animationCount() > 0)
+    {
+        animation = player->artboard->animationAt(0);
+    }
+    if (!animation)
+    {
+        return 0;
+    }
+    animation->time(seconds);
+    animation->advanceAndApply(0.0f);
+    player->animation = std::move(animation);
+    player->holdPose = true;
+    return 1;
+}
+
+int rive_stack_ensure_machine(Player* player)
+{
+    if (player->machine)
+    {
+        return 1;
+    }
+    if (!player->artboard || player->artboard->stateMachineCount() == 0)
+    {
+        return 0;
+    }
+    player->machine = player->artboard->stateMachineAt(0);
+    if (!player->machine)
+    {
+        return 0;
+    }
+    player->machine->advanceAndApply(0.0f);
+    return 1;
+}
+
+int rive_stack_pointer(void* raw, int action, float x, float y)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
+    File::deterministicMode = true;
+    player->hitName.clear();
+    Vec2D point(x, y);
+    HitResult result = HitResult::none;
+    // The runtime adds an empty state machine when a file has none. That
+    // machine has no listeners, so a listener miss is not a shape miss.
+    if (rive_stack_ensure_machine(player))
+    {
+        if (action == 1)
+        {
+            result = player->machine->pointerDown(point);
+        }
+        else if (action == 2)
+        {
+            result = player->machine->pointerUp(point);
+        }
+        else
+        {
+            result = player->machine->pointerMove(point);
+        }
+        player->machine->advanceAndApply(0.0f);
+    }
+    player->artboard->advance(0.0f);
+    HitInfo info;
+    int32_t left = static_cast<int32_t>(std::floor(point.x));
+    int32_t top = static_cast<int32_t>(std::floor(point.y));
+    info.area = {left, top, left + 1, top + 1};
+    if (Core* hit = player->artboard->hitTest(&info, Mat2D()))
+    {
+        result = HitResult::hit;
+        if (hit->is<Component>())
+        {
+            player->hitName = hit->as<Component>()->name();
+        }
+    }
+    player->holdPose = true;
+    return result == HitResult::none ? 1 : 2;
+}
+
+int rive_stack_hit_name(const void* raw, char* out, size_t out_len)
+{
+    auto* player = static_cast<const Player*>(raw);
+    if (!player || !out || out_len == 0)
+    {
+        return 0;
+    }
+    std::snprintf(out, out_len, "%s", player->hitName.c_str());
+    return 1;
+}
+
+int rive_stack_advance_scene(void* raw, float seconds)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
+    File::deterministicMode = true;
+    if (rive_stack_ensure_machine(player))
+    {
+        player->machine->advanceAndApply(seconds);
+    }
+    else if (player->animation)
+    {
+        player->animation->advanceAndApply(seconds);
+    }
+    else
+    {
+        player->artboard->advance(seconds);
+    }
+    player->holdPose = true;
     return 1;
 }
 
@@ -308,11 +590,14 @@ int rive_stack_draw_rgba(void* raw,
         set_error(err, err_len, "file has no default artboard");
         return 0;
     }
-    player->artboard->reset();
-    player->artboard->advance(0.0f);
-    if (time > 0.0f)
+    if (!player->holdPose)
     {
-        player->artboard->advance(time);
+        player->artboard->reset();
+        player->artboard->advance(0.0f);
+        if (time > 0.0f)
+        {
+            player->artboard->advance(time);
+        }
     }
     auto* artboard = player->artboard.get();
 

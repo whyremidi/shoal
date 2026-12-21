@@ -1,0 +1,8 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Hex" x="200" y="200">
+      <Polygon width="200" height="200" points="6"/>
+      <Fill><SolidColor colorValue="FF7A5CFF"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>

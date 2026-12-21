@@ -1,0 +1,14 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Path" x="200" y="200">
+      <Rectangle width="240" height="140"/>
+      <Stroke thickness="10">
+        <SolidColor colorValue="FFFFFFFF"/>
+        <DashPath>
+          <Dash length="24"/>
+          <Dash length="16"/>
+        </DashPath>
+      </Stroke>
+    </Shape>
+  </Artboard>
+</Rive>

@@ -1,0 +1,16 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Dot" x="70" y="200">
+      <Ellipse width="70" height="70"/>
+      <Fill><SolidColor colorValue="FFFF5533"/></Fill>
+    </Shape>
+    <LinearAnimation name="slide" fps="60" duration="60" loop="loop">
+      <KeyedObject object="Dot">
+        <KeyedProperty property="x">
+          <KeyFrameDouble frame="0" value="70"/>
+          <KeyFrameDouble frame="60" value="330"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

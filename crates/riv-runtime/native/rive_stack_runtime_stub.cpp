@@ -18,12 +18,23 @@ void* rive_stack_load(const uint8_t*, size_t, char* err, size_t err_len)
     return nullptr;
 }
 
+void* rive_stack_load_with_assets(const uint8_t*, size_t, const char*, char* err, size_t err_len)
+{
+    return rive_stack_load(nullptr, 0, err, err_len);
+}
+
+int rive_stack_select_artboard(void*, const char*) { return 0; }
+int rive_stack_hit_name(const void*, char*, size_t) { return 0; }
+
 void rive_stack_free(void*) {}
 size_t rive_stack_artboard_count(const void*) { return 0; }
 int rive_stack_artboard_name(const void*, size_t, char*, size_t) { return 0; }
 int rive_stack_artboard_size(const void*, float*, float*) { return 0; }
 int rive_stack_advance(void*, float) { return 0; }
 int rive_stack_seek(void*, float) { return 0; }
+int rive_stack_apply_animation(void*, const char*, float) { return 0; }
+int rive_stack_pointer(void*, int, float, float) { return 0; }
+int rive_stack_advance_scene(void*, float) { return 0; }
 int rive_stack_draw_rgba(void*, uint32_t, uint32_t, uint32_t, float, uint8_t*, char* err, size_t err_len)
 {
     if (err && err_len)

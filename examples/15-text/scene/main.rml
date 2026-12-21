@@ -1,0 +1,10 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="200">
+    <Text name="Title" x="24" y="48" width="352" height="80">
+      <TextValueRun text="Hello" style="Body"/>
+      <TextStylePaint name="Body" font="Inter.ttf" fontSize="56">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+    </Text>
+  </Artboard>
+</Rive>

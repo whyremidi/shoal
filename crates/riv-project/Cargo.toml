@@ -9,3 +9,5 @@ description = "Text project parser, schema, diagnostics, and compile"
 riv-format = { path = "../riv-format" }
 quick-xml = "0.37"
 serde = { version = "1", features = ["derive"] }
+png = "=0.17.16"
+ttf-parser = "0.25"

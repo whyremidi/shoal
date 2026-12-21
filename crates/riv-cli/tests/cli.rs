@@ -179,7 +179,7 @@ fn import_preserves_fixture() {
 }
 
 #[test]
-fn help_lists_phase1_commands_only() {
+fn help_lists_phase2_commands() {
     let help = Command::new(bin()).arg("--help").output().unwrap();
     assert!(help.status.success());
     let text = String::from_utf8(help.stdout).unwrap();
@@ -191,13 +191,16 @@ fn help_lists_phase1_commands_only() {
         "export",
         "screenshot",
         "import",
+        "sheet",
+        "drive",
+        "preview",
     ] {
         assert!(text.contains(command), "missing {command} in help");
     }
-    for later in ["sheet", "drive", "preview", "data-dump", "semantics"] {
+    for later in ["data-dump", "semantics"] {
         assert!(
             !text.lines().any(|line| line.trim_start().starts_with(later)),
-            "later-phase command {later} should not be in Phase 1 help:\n{text}"
+            "later-phase command {later} should not be in Phase 2 help:\n{text}"
         );
     }
 }

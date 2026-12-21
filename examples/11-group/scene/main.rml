@@ -1,0 +1,14 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Group name="Pair" x="40" y="40">
+      <Shape name="Left" x="80" y="160">
+        <Rectangle width="100" height="100"/>
+        <Fill><SolidColor colorValue="FF3366FF"/></Fill>
+      </Shape>
+      <Shape name="Right" x="220" y="160">
+        <Ellipse width="100" height="100"/>
+        <Fill><SolidColor colorValue="FFFF5533"/></Fill>
+      </Shape>
+    </Group>
+  </Artboard>
+</Rive>

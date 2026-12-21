@@ -1,6 +1,7 @@
 use crate::diagnostic::Diagnostic;
 use riv_format::{
-    read_riv, splash_findings, type_name, RivFile, TYPE_ARTBOARD, TYPE_SCRIPT_ASSET, TYPE_SHADER_ASSET,
+    read_riv, splash_findings, type_name, PropertyValue, RivFile, TYPE_ARTBOARD, TYPE_SCRIPT_ASSET,
+    TYPE_SHADER_ASSET,
 };
 use std::fs;
 use std::path::Path;
@@ -79,6 +80,22 @@ pub fn import_riv(project: &Path, riv_path: &Path) -> Result<ImportReport, Vec<D
                 format!("{label} is preserved and not yet authored in the text format"),
             ));
         }
+        if let Some(uuid) = object.property(riv_format::PROP_CDN_UUID) {
+            if let PropertyValue::Bytes(bytes) = &uuid.value {
+                if !bytes.is_empty() {
+                    diagnostics.push(Diagnostic::warning(
+                        "asset.cdn",
+                        riv_path.display().to_string(),
+                        1,
+                        1,
+                        format!(
+                            "hosted CDN asset {} is preserved; this stack does not fetch the CDN",
+                            hex(bytes)
+                        ),
+                    ));
+                }
+            }
+        }
         if object.type_key == TYPE_SCRIPT_ASSET || object.type_key == TYPE_SHADER_ASSET {
             diagnostics.push(Diagnostic::warning(
                 "signature.required",
@@ -100,6 +117,10 @@ pub fn import_riv(project: &Path, riv_path: &Path) -> Result<ImportReport, Vec<D
     }
 
     Ok(ImportReport { diagnostics, file })
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn summarize_rml(file: &RivFile) -> String {

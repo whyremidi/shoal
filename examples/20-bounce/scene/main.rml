@@ -1,0 +1,17 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Box" x="200" y="80">
+      <Rectangle width="90" height="90" cornerRadius="16"/>
+      <Fill><SolidColor colorValue="FF7A5CFF"/></Fill>
+    </Shape>
+    <LinearAnimation name="bounce" fps="60" duration="60" loop="loop">
+      <KeyedObject object="Box">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="80"/>
+          <KeyFrameDouble frame="30" value="300"/>
+          <KeyFrameDouble frame="60" value="80"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

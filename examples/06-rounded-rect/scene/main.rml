@@ -1,0 +1,8 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Card" x="200" y="200">
+      <Rectangle width="240" height="140" cornerRadius="28"/>
+      <Fill><SolidColor colorValue="FF1F8A70"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>

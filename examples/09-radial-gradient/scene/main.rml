@@ -1,0 +1,13 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Glow" x="200" y="200">
+      <Ellipse width="220" height="220"/>
+      <Fill>
+        <RadialGradient startX="0" startY="0" endX="110" endY="0">
+          <GradientStop colorValue="FFFFFFFF" position="0"/>
+          <GradientStop colorValue="FF3366FF" position="1"/>
+        </RadialGradient>
+      </Fill>
+    </Shape>
+  </Artboard>
+</Rive>

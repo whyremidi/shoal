@@ -1,3 +1,4 @@
+mod assets;
 mod compile;
 mod diagnostic;
 mod import;
@@ -9,7 +10,10 @@ pub use compile::{compile_project, CompiledProject};
 pub use diagnostic::{Diagnostic, Severity};
 pub use import::{agents_md, import_riv, ImportReport};
 pub use manifest::{load_manifest, Manifest};
-pub use rml::parse_project_rml;
+pub use rml::{parse_project_rml, RmlNode};
+pub mod rml_node {
+    pub use crate::rml::RmlNode;
+}
 pub use schema::{lookup_schema, SchemaQuery, SchemaResult};
 
 pub const PROJECT_MANIFEST: &str = "rive-stack.toml";

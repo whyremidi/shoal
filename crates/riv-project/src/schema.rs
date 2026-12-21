@@ -52,7 +52,7 @@ pub fn lookup_schema(query: &SchemaQuery) -> SchemaResult {
 }
 
 fn phase1_types() -> Vec<SchemaType> {
-    vec![
+    let mut types = vec![
         ty("Artboard", 1, vec![
             prop("name", 4, "string", false, false),
             prop("width", 7, "float", true, true),
@@ -73,6 +73,37 @@ fn phase1_types() -> Vec<SchemaType> {
         ]),
         ty("Fill", 20, vec![prop("name", 4, "string", false, false)]),
         ty("SolidColor", 18, vec![prop("colorValue", 37, "color", true, true)]),
+    ];
+    types.extend(phase2_types());
+    types
+}
+
+fn phase2_types() -> Vec<SchemaType> {
+    vec![
+        ty("Ellipse", 4, vec![
+            prop("width", 20, "float", true, true),
+            prop("height", 21, "float", true, true),
+        ]),
+        ty("Triangle", 8, vec![
+            prop("width", 20, "float", true, true),
+            prop("height", 21, "float", true, true),
+        ]),
+        ty("Polygon", 51, vec![prop("points", 0, "uint", false, false)]),
+        ty("Star", 52, vec![prop("points", 0, "uint", false, false)]),
+        ty("Stroke", 24, vec![prop("thickness", 47, "float", true, true)]),
+        ty("LinearGradient", 22, vec![
+            prop("startX", 42, "float", true, true),
+            prop("endX", 0, "float", true, true),
+        ]),
+        ty("Image", 100, vec![prop("asset", 206, "string", false, false)]),
+        ty("Text", 134, vec![
+            prop("width", 285, "float", true, true),
+            prop("height", 286, "float", true, true),
+            prop("align", 281, "uint", true, true),
+        ]),
+        ty("TextValueRun", 135, vec![prop("text", 268, "string", false, false)]),
+        ty("LinearAnimation", 31, vec![prop("name", 55, "string", false, false)]),
+        ty("NestedArtboard", 92, vec![prop("artboard", 197, "string", false, false)]),
     ]
 }
 

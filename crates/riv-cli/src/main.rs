@@ -56,6 +56,39 @@ enum Commands {
         #[arg(long)]
         project: PathBuf,
     },
+    Sheet {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        animation: Option<String>,
+        #[arg(long, default_value_t = 8)]
+        frames: u32,
+        #[arg(long, default_value_t = 4)]
+        columns: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u32,
+    },
+    Drive {
+        path: PathBuf,
+        #[arg(long)]
+        script: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        animation: Option<String>,
+        #[arg(long, default_value_t = 1)]
+        seed: u32,
+    },
+    Preview {
+        path: PathBuf,
+        #[arg(long, default_value_t = 4173)]
+        port: u16,
+        #[arg(long, num_args = 3, value_names = ["OBJECT", "ATTRIBUTE", "VALUE"])]
+        set: Vec<String>,
+        #[arg(long)]
+        save: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -91,6 +124,27 @@ fn main() -> ExitCode {
             seed,
         } => commands::screenshot(&path, &output, time, width, height, seed, json),
         Commands::Import { riv, project } => commands::import(&riv, &project, json),
+        Commands::Sheet {
+            path,
+            output,
+            animation,
+            frames,
+            columns,
+            seed,
+        } => commands::sheet(&path, &output, animation.as_deref(), frames, columns, seed, json),
+        Commands::Drive {
+            path,
+            script,
+            output,
+            animation,
+            seed,
+        } => commands::drive(&path, &script, &output, animation.as_deref(), seed, json),
+        Commands::Preview {
+            path,
+            port,
+            set,
+            save,
+        } => commands::preview(&path, port, &set, save, json),
     };
     ExitCode::from(code)
 }

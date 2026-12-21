@@ -21,6 +21,8 @@ jobs:
             libgl1-mesa-dri
       - name: Unit and CLI tests
         run: cargo test --workspace -- --test-threads=1
+      - name: Build docs site
+        run: python3 scripts/build-docs-site.py
       - name: Build MIT runtime
         run: |
           chmod +x scripts/build-runtime.sh

@@ -21,11 +21,27 @@ pub struct Frame {
 
 impl Player {
     pub fn load(bytes: &[u8]) -> Result<Self, RuntimeError> {
-        let native = NativePlayer::load(bytes)?;
+        Self::load_with_assets(bytes, None, None)
+    }
+
+    pub fn load_with_assets(
+        bytes: &[u8],
+        asset_dir: Option<&std::path::Path>,
+        artboard: Option<&str>,
+    ) -> Result<Self, RuntimeError> {
+        let dir = asset_dir.and_then(|path| path.to_str());
+        let mut native = NativePlayer::load_with_assets(bytes, dir)?;
+        if let Some(name) = artboard {
+            native.select_artboard(name)?;
+        }
         Ok(Self {
             native,
             bytes: bytes.to_vec(),
         })
+    }
+
+    pub fn hit_name(&self) -> String {
+        self.native.hit_name()
     }
 
     pub fn runtime_linked() -> bool {
@@ -52,6 +68,33 @@ impl Player {
 
     pub fn seek(&mut self, seconds: f32) -> Result<(), RuntimeError> {
         self.native.seek(seconds)
+    }
+
+    pub fn apply_animation(&mut self, name: Option<&str>, seconds: f32) -> Result<(), RuntimeError> {
+        self.native.apply_animation(name, seconds)
+    }
+
+    pub fn pointer(&mut self, action: i32, x: f32, y: f32) -> Result<bool, RuntimeError> {
+        self.native.pointer(action, x, y)
+    }
+
+    pub fn advance_scene(&mut self, seconds: f32) -> Result<(), RuntimeError> {
+        self.native.advance_scene(seconds)
+    }
+
+    pub fn draw_held(
+        &mut self,
+        width: u32,
+        height: u32,
+        seed: u32,
+    ) -> Result<Frame, RuntimeError> {
+        validate_screenshot_size(width, height).map_err(|message| RuntimeError { message })?;
+        let rgba = self.native.draw_rgba(width, height, seed, 0.0)?;
+        Ok(Frame {
+            width,
+            height,
+            rgba,
+        })
     }
 
     pub fn signature_diagnostics(&self) -> Vec<SignatureDiagnostic> {

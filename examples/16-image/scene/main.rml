@@ -1,0 +1,5 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Image name="Badge" x="120" y="120" asset="badge.png"/>
+  </Artboard>
+</Rive>

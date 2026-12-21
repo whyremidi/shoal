@@ -1,0 +1,13 @@
+# Open Rive stack
+
+> Unofficial tools that author, export, and play `.riv` files. Not official Rive.
+
+## Start
+
+- [Spec](docs/spec.md): scope, CLI contract, and phases
+- [Phase 2 interfaces](docs/interfaces/phase-2.md): RML, sheet, drive, preview
+- [Docs site](docs/docs-site.md): Diátaxis pages, llms.txt, and GitHub Pages
+- [Agent notes](AGENTS.md): the verify, screenshot, and sheet loop
+- [Examples](examples/README.md): visual projects an agent can rebuild
+- [RTL fixture](fixtures/text-rtl/scene/main.rml): right-to-left text
+- [Fallback fixture](fixtures/text-fallback/scene/main.rml): a character outside the embedded font

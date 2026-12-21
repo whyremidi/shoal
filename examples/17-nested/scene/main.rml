@@ -1,0 +1,12 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <NestedArtboard name="One" x="80" y="140" artboard="Badge"/>
+    <NestedArtboard name="Two" x="220" y="140" artboard="Badge"/>
+  </Artboard>
+  <Artboard name="Badge" width="120" height="120">
+    <Shape name="Dot" x="60" y="60">
+      <Ellipse width="80" height="80"/>
+      <Fill><SolidColor colorValue="FFFFCC33"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>

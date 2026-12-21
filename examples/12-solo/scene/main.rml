@@ -1,0 +1,14 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Solo name="Choice" active="Shown">
+      <Shape name="Hidden" x="200" y="200">
+        <Rectangle width="160" height="160"/>
+        <Fill><SolidColor colorValue="FF333333"/></Fill>
+      </Shape>
+      <Shape name="Shown" x="200" y="200">
+        <Ellipse width="160" height="160"/>
+        <Fill><SolidColor colorValue="FF00A6A6"/></Fill>
+      </Shape>
+    </Solo>
+  </Artboard>
+</Rive>

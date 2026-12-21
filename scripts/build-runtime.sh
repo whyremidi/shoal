@@ -15,6 +15,7 @@ cd "$SRC/tests"
 ../build/build_rive.sh ninja release clean \
   --with_rive_audio=external \
   --with_rive_scripting \
-  --with_rive_tools
+  --with_rive_tools \
+  --with_rive_text
 
 echo "Runtime libraries are in $SRC/tests/out/release"

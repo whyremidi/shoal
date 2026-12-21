@@ -16,12 +16,13 @@ This folder is a text project for `rive-stack`. It is not official Rive.
 3. `rive-stack inspect <project> --format=json`
 4. `rive-stack export <project> --output out.riv`
 5. `rive-stack screenshot <project> --output out.png`
+6. `rive-stack sheet <project> --output sheet.png --animation slide`
 
 A clean verify does not prove the frame looks right.
 
 ## Commands
 
-`create`, `verify`, `inspect`, `schema`, `export`, `screenshot`, `import`.
+`create`, `verify`, `inspect`, `schema`, `export`, `screenshot`, `import`, `sheet`, `drive`, `preview`.
 
 `--format=json` writes one object on stdout. Logs stay on stderr.
 

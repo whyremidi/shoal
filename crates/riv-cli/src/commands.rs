@@ -229,24 +229,10 @@ pub fn screenshot(
             return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
         }
     }
-    let bytes = match load_riv_bytes(path) {
-        Ok(bytes) => bytes,
+    let mut player = match load_player(path) {
+        Ok(player) => player,
         Err(message) => {
             return emit(json_out, false, "screenshot", vec![], json!({}), &message, 1);
-        }
-    };
-    let mut player = match Player::load(&bytes) {
-        Ok(player) => player,
-        Err(err) => {
-            return emit(
-                json_out,
-                false,
-                "screenshot",
-                vec![],
-                json!({}),
-                &err.message,
-                1,
-            );
         }
     };
     let (art_w, art_h) = player.artboard_size().unwrap_or((400.0, 400.0));
@@ -306,6 +292,207 @@ pub fn import(riv: &Path, project: &Path, json_out: bool) -> u8 {
             1,
         ),
     }
+}
+
+pub fn sheet(
+    path: &Path,
+    output: &Path,
+    animation: Option<&str>,
+    frames: u32,
+    columns: u32,
+    seed: u32,
+    json_out: bool,
+) -> u8 {
+    let mut player = match load_player(path) {
+        Ok(player) => player,
+        Err(message) => return emit(json_out, false, "sheet", vec![], json!({}), &message, 1),
+    };
+    let (art_w, art_h) = player.artboard_size().unwrap_or((400.0, 400.0));
+    let width = art_w.max(1.0) as u32;
+    let height = art_h.max(1.0) as u32;
+    let frames = frames.max(1);
+    let columns = columns.max(1);
+    let rows = frames.div_ceil(columns);
+    let mut sheet = vec![0u8; (width * columns * height * rows * 4) as usize];
+    let mut times = Vec::new();
+    for index in 0..frames {
+        let time = if frames == 1 { 0.0 } else { index as f32 / (frames - 1) as f32 };
+        times.push(time);
+        let applied = player.apply_animation(animation, time).is_ok();
+        let frame = if applied {
+            player.draw_held(width, height, seed)
+        } else {
+            player.screenshot(time, width, height, seed)
+        };
+        let frame = match frame {
+            Ok(frame) => frame,
+            Err(err) => return emit(json_out, false, "sheet", vec![], json!({}), &err.message, 1),
+        };
+        let col = index % columns;
+        let row = index / columns;
+        for y in 0..height {
+            let src = (y * width * 4) as usize;
+            let dst = (((row * height + y) * width * columns + col * width) * 4) as usize;
+            sheet[dst..dst + (width * 4) as usize].copy_from_slice(&frame.rgba[src..src + (width * 4) as usize]);
+        }
+    }
+    let sheet_w = width * columns;
+    let sheet_h = height * rows;
+    if let Err(err) = write_rgba_png(output, sheet_w, sheet_h, &sheet) {
+        return emit(json_out, false, "sheet", vec![], json!({}), &err, 1);
+    }
+    emit(
+        json_out,
+        true,
+        "sheet",
+        vec![],
+        json!({"path": output.display().to_string(), "width": sheet_w, "height": sheet_h, "frames": frames, "times": times, "animation": animation}),
+        &format!("wrote {}", output.display()),
+        0,
+    )
+}
+
+pub fn drive(
+    path: &Path,
+    script: &Path,
+    output: &Path,
+    animation: Option<&str>,
+    seed: u32,
+    json_out: bool,
+) -> u8 {
+    let text = match fs::read_to_string(script) {
+        Ok(text) => text,
+        Err(err) => return emit(json_out, false, "drive", vec![], json!({}), &err.to_string(), 1),
+    };
+    let mut player = match load_player(path) {
+        Ok(player) => player,
+        Err(message) => return emit(json_out, false, "drive", vec![], json!({}), &message, 1),
+    };
+    let mut time = 0.0f32;
+    let mut hit = false;
+    let mut hit_name = String::new();
+    if animation.is_some() {
+        let _ = player.apply_animation(animation, 0.0);
+    }
+    for (line_no, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let result = match parts.as_slice() {
+            ["time", seconds] => {
+                time = seconds.parse().unwrap_or(0.0);
+                if player.apply_animation(animation, time).is_err() {
+                    player.advance_scene(time)
+                } else {
+                    Ok(())
+                }
+            }
+            ["pointer", kind, x, y] => {
+                let action = match *kind {
+                    "down" => 1,
+                    "up" => 2,
+                    _ => 0,
+                };
+                match player.pointer(action, x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0)) {
+                    Ok(found) => {
+                        if found {
+                            hit = true;
+                            hit_name = player.hit_name();
+                        }
+                        Ok(())
+                    }
+                    Err(err) => Err(err),
+                }
+            }
+            _ => {
+                return emit(
+                    json_out,
+                    false,
+                    "drive",
+                    vec![],
+                    json!({}),
+                    &format!("drive script line {} is not time or pointer", line_no + 1),
+                    2,
+                );
+            }
+        };
+        if let Err(err) = result {
+            return emit(json_out, false, "drive", vec![], json!({}), &err.message, 1);
+        }
+    }
+    let (art_w, art_h) = player.artboard_size().unwrap_or((400.0, 400.0));
+    match player.draw_held(art_w.max(1.0) as u32, art_h.max(1.0) as u32, seed) {
+        Ok(frame) => {
+            if let Err(err) = write_png(output, &frame) {
+                return emit(json_out, false, "drive", vec![], json!({}), &err, 1);
+            }
+            emit(
+                json_out,
+                true,
+                "drive",
+                vec![],
+                json!({"path": output.display().to_string(), "width": frame.width, "height": frame.height, "hit": hit, "hitName": hit_name, "time": time}),
+                &format!("wrote {}", output.display()),
+                0,
+            )
+        }
+        Err(err) => emit(json_out, false, "drive", vec![], json!({}), &err.message, 1),
+    }
+}
+
+pub fn preview(path: &Path, port: u16, set: &[String], save: bool, json_out: bool) -> u8 {
+    if set.len() == 3 {
+        if let Err(err) = riv_editor::set_property(path, &set[0], &set[1], &set[2]) {
+            return emit(json_out, false, "preview", vec![], json!({}), &err, 1);
+        }
+        if save {
+            return emit(
+                json_out,
+                true,
+                "preview",
+                vec![],
+                json!({"object": set[0], "attribute": set[1], "value": set[2]}),
+                "saved",
+                0,
+            );
+        }
+    } else if !set.is_empty() {
+        return emit(json_out, false, "preview", vec![], json!({}), "preview --set needs object attribute value", 2);
+    }
+    if save && set.is_empty() {
+        return emit(json_out, false, "preview", vec![], json!({}), "preview --save needs --set", 2);
+    }
+    match riv_editor::serve(path, port) {
+        Ok(()) => 0,
+        Err(err) => emit(json_out, false, "preview", vec![], json!({}), &err, 1),
+    }
+}
+
+fn write_rgba_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<(), String> {
+    let file = fs::File::create(path).map_err(|err| err.to_string())?;
+    let mut encoder = png::Encoder::new(file, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(|err| err.to_string())?;
+    writer.write_image_data(rgba).map_err(|err| err.to_string())
+}
+
+fn load_player(path: &Path) -> Result<Player, String> {
+    let bytes = load_riv_bytes(path)?;
+    let (dir, artboard) = playback_context(path);
+    Player::load_with_assets(&bytes, dir.as_deref(), artboard.as_deref()).map_err(|err| err.message)
+}
+
+fn playback_context(path: &Path) -> (Option<PathBuf>, Option<String>) {
+    if path.extension().and_then(|s| s.to_str()) == Some("riv") {
+        return (path.parent().map(|dir| dir.to_path_buf()), None);
+    }
+    let artboard = riv_project::load_manifest(path)
+        .ok()
+        .map(|manifest| manifest.default_artboard);
+    (Some(path.to_path_buf()), artboard)
 }
 
 fn load_riv_bytes(path: &Path) -> Result<Vec<u8>, String> {

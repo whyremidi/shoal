@@ -1,0 +1,16 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="320" height="160">
+    <Text name="Primary" x="16" y="16" width="288" height="56">
+      <TextValueRun text="Hello" style="Latin"/>
+      <TextStylePaint name="Latin" font="Inter.ttf" fontSize="36">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+    </Text>
+    <Text name="Fallback" x="16" y="84" width="288" height="56">
+      <TextValueRun text="你好" style="Cjk"/>
+      <TextStylePaint name="Cjk" font="DroidSansFallbackFull.ttf" fontSize="36">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+    </Text>
+  </Artboard>
+</Rive>

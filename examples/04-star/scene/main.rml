@@ -1,0 +1,8 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Star" x="200" y="200">
+      <Star width="220" height="220" points="5" innerRadius="0.45"/>
+      <Fill><SolidColor colorValue="FFFFCC33"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>

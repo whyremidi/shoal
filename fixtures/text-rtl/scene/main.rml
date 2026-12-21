@@ -1,0 +1,10 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="320" height="120">
+    <Text name="Title" x="16" y="24" width="288" height="64" direction="rtl" align="right">
+      <TextValueRun text="مرحبا" style="Body"/>
+      <TextStylePaint name="Body" font="NotoSansArabic-Regular.ttf" fontSize="40">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+    </Text>
+  </Artboard>
+</Rive>

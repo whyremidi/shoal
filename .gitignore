@@ -8,3 +8,5 @@
 /.cursor/skills/
 /agent/
 /skills-lock.json
+/site/
+**/.preview.png

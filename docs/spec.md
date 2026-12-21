@@ -372,6 +372,12 @@ Phase 1 plays imported files that use later features when the MIT runtime can pl
 
 Adds authoring for the drawing, text, and asset rows that Phase 1 does not cover. Ships the minimal editor. CLI `sheet` and `drive` work for pointer and time. `preview` opens the editor. Phase 1 commands keep working.
 
+The Phase 2 contract is [interfaces/phase-2.md](interfaces/phase-2.md). Docs examples may author a short linear timeline so a contact sheet can show motion. State machines, listeners, bones, and rigs stay Phase 3.
+
+## Documentation
+
+The docs site is specified in [docs-site.md](docs-site.md). Human pages follow Diátaxis: tutorials, how-to guides, reference, and explanation. Agent pages are the same facts as markdown, indexed by `llms.txt`, with `AGENTS.md` describing the command loop. Every example shows the screenshot or contact sheet the CLI wrote.
+
 ### Phase 3 — Animation, state machines, and rigging
 
 Timelines, state machines, listeners, actions, bones, meshes, joysticks, keyed draw order, and constraints are authorable in text and playable. `drive` gains keyboard and gamepad. Phase 1 and Phase 2 projects still export and play.

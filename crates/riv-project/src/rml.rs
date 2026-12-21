@@ -21,13 +21,53 @@ pub struct ParsedScene {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-const PHASE1_TYPES: &[&str] = &[
+const KNOWN_TYPES: &[&str] = &[
     "Rive",
     "Artboard",
     "Shape",
     "Rectangle",
     "Fill",
     "SolidColor",
+    "Node",
+    "Group",
+    "Solo",
+    "Ellipse",
+    "Triangle",
+    "Polygon",
+    "Star",
+    "PointsPath",
+    "StraightVertex",
+    "CubicDetachedVertex",
+    "CubicAsymmetricVertex",
+    "Stroke",
+    "LinearGradient",
+    "RadialGradient",
+    "AngularGradient",
+    "GradientStop",
+    "PaintImage",
+    "ClippingShape",
+    "TrimPath",
+    "DashPath",
+    "Dash",
+    "Feather",
+    "DrawRules",
+    "DrawTarget",
+    "NestedArtboard",
+    "Image",
+    "NSlicer",
+    "Axis",
+    "Text",
+    "TextValueRun",
+    "TextStylePaint",
+    "TextModifierGroup",
+    "TextFollowPathModifier",
+    "TextInput",
+    "Svg",
+    "Psd",
+    "LinearAnimation",
+    "KeyedObject",
+    "KeyedProperty",
+    "KeyFrameDouble",
 ];
 
 pub fn parse_project_rml(project: &Path) -> ParsedScene {
@@ -144,13 +184,13 @@ where
     let name = String::from_utf8_lossy(name_bytes).into_owned();
     let pos = reader.buffer_position() as usize;
     let (line, column) = line_col(text, pos);
-    if !PHASE1_TYPES.contains(&name.as_str()) {
+    if !KNOWN_TYPES.contains(&name.as_str()) {
         scene.diagnostics.push(Diagnostic::warning(
             "rml.unknown_type",
             file,
             line,
             column,
-            format!("unknown RML type {name} is preserved as a warning in Phase 1"),
+            format!("unknown RML type {name} is preserved as a warning"),
         ));
     }
     let mut attrs = BTreeMap::new();
@@ -182,14 +222,55 @@ where
 }
 
 fn known_attr(ty: &str, key: &str) -> bool {
+    if matches!(key, "id" | "name") && ty != "Rive" {
+        return true;
+    }
     matches!(
         (ty, key),
         ("Rive", "version" | "kind")
-            | ("Artboard", "id" | "name" | "width" | "height" | "originX" | "originY")
-            | ("Shape", "id" | "name" | "x" | "y")
-            | ("Rectangle", "id" | "name" | "width" | "height" | "originX" | "originY")
-            | ("Fill", "id" | "name")
-            | ("SolidColor", "id" | "name" | "colorValue" | "color")
+            | ("Artboard", "width" | "height" | "originX" | "originY")
+            | (
+                "Shape" | "Node" | "Group" | "Solo" | "Image" | "Text" | "NestedArtboard" | "TextInput",
+                "x" | "y" | "rotation" | "scaleX" | "scaleY" | "opacity"
+            )
+            | (
+                "Rectangle" | "Ellipse" | "Triangle",
+                "width" | "height" | "originX" | "originY" | "cornerRadius"
+            )
+            | ("Polygon" | "Star", "width" | "height" | "originX" | "originY" | "points" | "cornerRadius" | "innerRadius")
+            | ("PointsPath", "isClosed")
+            | ("StraightVertex", "x" | "y" | "radius")
+            | ("CubicDetachedVertex", "x" | "y" | "inRotation" | "inDistance" | "outRotation" | "outDistance")
+            | ("CubicAsymmetricVertex", "x" | "y" | "rotation" | "inDistance" | "outDistance")
+            | ("Fill", "fillRule" | "blendMode" | "isVisible")
+            | ("Stroke", "thickness" | "cap" | "join" | "position" | "blendMode" | "isVisible")
+            | ("SolidColor", "colorValue" | "color")
+            | ("LinearGradient" | "RadialGradient" | "AngularGradient", "startX" | "startY" | "endX" | "endY" | "opacity")
+            | ("GradientStop", "colorValue" | "color" | "position")
+            | ("PaintImage", "asset" | "artboard")
+            | ("ClippingShape", "source" | "fillRule" | "isVisible")
+            | ("TrimPath", "start" | "end" | "offset" | "mode")
+            | ("DashPath", "offset")
+            | ("Dash", "length")
+            | ("Feather", "strength" | "offsetX" | "offsetY" | "inner")
+            | ("DrawTarget", "target" | "placement")
+            | ("NestedArtboard", "artboard" | "width" | "height")
+            | ("Image", "asset" | "originX" | "originY" | "embed")
+            | ("NSlicer", "asset")
+            | ("Axis", "offset" | "normalized" | "axis")
+            | ("Text", "width" | "height" | "originX" | "originY" | "align" | "convert" | "direction" | "language")
+            | ("TextStylePaint", "embed")
+            | ("TextValueRun", "text" | "style" | "language")
+            | ("TextStylePaint", "font" | "fontSize" | "language")
+            | ("TextModifierGroup", "opacity" | "x" | "y")
+            | ("TextFollowPathModifier", "target" | "start" | "end" | "strength")
+            | ("TextInput", "text" | "width" | "height")
+            | ("Svg" | "Psd", "asset" | "x" | "y")
+            | ("Solo", "active")
+            | ("LinearAnimation", "fps" | "duration" | "speed" | "loop")
+            | ("KeyedObject", "object")
+            | ("KeyedProperty", "property")
+            | ("KeyFrameDouble", "frame" | "value" | "interpolation")
     )
 }
 

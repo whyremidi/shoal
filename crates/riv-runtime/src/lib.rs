@@ -17,6 +17,15 @@ extern "C" {
         err: *mut c_char,
         err_len: usize,
     ) -> *mut RawPlayer;
+    fn rive_stack_load_with_assets(
+        bytes: *const u8,
+        len: usize,
+        asset_dir: *const c_char,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> *mut RawPlayer;
+    fn rive_stack_select_artboard(player: *mut RawPlayer, name: *const c_char) -> c_int;
+    fn rive_stack_hit_name(player: *const RawPlayer, out: *mut c_char, out_len: usize) -> c_int;
     fn rive_stack_free(player: *mut RawPlayer);
     fn rive_stack_artboard_count(player: *const RawPlayer) -> usize;
     fn rive_stack_artboard_name(
@@ -28,6 +37,9 @@ extern "C" {
     fn rive_stack_artboard_size(player: *const RawPlayer, width: *mut f32, height: *mut f32) -> c_int;
     fn rive_stack_advance(player: *mut RawPlayer, seconds: f32) -> c_int;
     fn rive_stack_seek(player: *mut RawPlayer, seconds: f32) -> c_int;
+    fn rive_stack_apply_animation(player: *mut RawPlayer, name: *const c_char, seconds: f32) -> c_int;
+    fn rive_stack_pointer(player: *mut RawPlayer, action: c_int, x: f32, y: f32) -> c_int;
+    fn rive_stack_advance_scene(player: *mut RawPlayer, seconds: f32) -> c_int;
     fn rive_stack_draw_rgba(
         player: *mut RawPlayer,
         width: u32,
@@ -66,16 +78,22 @@ unsafe impl Send for NativePlayer {}
 
 impl NativePlayer {
     pub fn load(bytes: &[u8]) -> Result<Self, RuntimeError> {
+        Self::load_with_assets(bytes, None)
+    }
+
+    pub fn load_with_assets(bytes: &[u8], asset_dir: Option<&str>) -> Result<Self, RuntimeError> {
         if !runtime_available() {
             return Err(RuntimeError {
                 message: last_error_or("MIT runtime is not linked"),
             });
         }
         let mut err = vec![0u8; 512];
+        let dir = std::ffi::CString::new(asset_dir.unwrap_or("")).unwrap_or_default();
         let raw = unsafe {
-            rive_stack_load(
+            rive_stack_load_with_assets(
                 bytes.as_ptr(),
                 bytes.len(),
+                dir.as_ptr(),
                 err.as_mut_ptr() as *mut c_char,
                 err.len(),
             )
@@ -86,6 +104,30 @@ impl NativePlayer {
             });
         }
         Ok(Self { raw })
+    }
+
+    pub fn select_artboard(&mut self, name: &str) -> Result<(), RuntimeError> {
+        let c_name = std::ffi::CString::new(name).unwrap_or_default();
+        let ok = unsafe { rive_stack_select_artboard(self.raw, c_name.as_ptr()) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: format!("artboard {name} was not found"),
+            })
+        }
+    }
+
+    pub fn hit_name(&self) -> String {
+        let mut buf = vec![0u8; 256];
+        let ok = unsafe {
+            rive_stack_hit_name(self.raw, buf.as_mut_ptr() as *mut c_char, buf.len())
+        };
+        if ok == 1 {
+            c_buf_to_string(&buf)
+        } else {
+            String::new()
+        }
     }
 
     pub fn artboard_count(&self) -> usize {
@@ -140,6 +182,40 @@ impl NativePlayer {
         } else {
             Err(RuntimeError {
                 message: last_error_or("seek failed"),
+            })
+        }
+    }
+
+    pub fn apply_animation(&mut self, name: Option<&str>, seconds: f32) -> Result<(), RuntimeError> {
+        let c_name = std::ffi::CString::new(name.unwrap_or("")).unwrap_or_default();
+        let ok = unsafe { rive_stack_apply_animation(self.raw, c_name.as_ptr(), seconds) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("animation was not found"),
+            })
+        }
+    }
+
+    pub fn pointer(&mut self, action: i32, x: f32, y: f32) -> Result<bool, RuntimeError> {
+        let ok = unsafe { rive_stack_pointer(self.raw, action, x, y) };
+        if ok == 0 {
+            Err(RuntimeError {
+                message: last_error_or("pointer failed"),
+            })
+        } else {
+            Ok(ok == 2)
+        }
+    }
+
+    pub fn advance_scene(&mut self, seconds: f32) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_advance_scene(self.raw, seconds) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("scene advance failed"),
             })
         }
     }

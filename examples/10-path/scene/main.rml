@@ -1,0 +1,16 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Arrow" x="80" y="80">
+      <PointsPath isClosed="true">
+        <StraightVertex x="0" y="80"/>
+        <StraightVertex x="140" y="80"/>
+        <StraightVertex x="140" y="20"/>
+        <StraightVertex x="240" y="120"/>
+        <StraightVertex x="140" y="220"/>
+        <StraightVertex x="140" y="160"/>
+        <StraightVertex x="0" y="160"/>
+      </PointsPath>
+      <Fill><SolidColor colorValue="FFEF476F"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>

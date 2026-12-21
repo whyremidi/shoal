@@ -1,0 +1,8 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Tri" x="200" y="210">
+      <Triangle width="200" height="180"/>
+      <Fill><SolidColor colorValue="FF22AA66"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>

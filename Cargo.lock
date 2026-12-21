@@ -389,12 +389,13 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "riv-cli"
-version = "0.1.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "assert_cmd",
  "clap",
  "png",
  "predicates",
+ "riv-editor",
  "riv-format",
  "riv-player",
  "riv-project",
@@ -404,15 +405,20 @@ dependencies = [
 
 [[package]]
 name = "riv-editor"
-version = "0.1.0-alpha.1"
+version = "0.2.0"
+dependencies = [
+ "riv-format",
+ "riv-player",
+ "riv-project",
+]
 
 [[package]]
 name = "riv-format"
-version = "0.1.0-alpha.1"
+version = "0.2.0"
 
 [[package]]
 name = "riv-player"
-version = "0.1.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "png",
  "riv-format",
@@ -422,16 +428,18 @@ dependencies = [
 
 [[package]]
 name = "riv-project"
-version = "0.1.0-alpha.1"
+version = "0.2.0"
 dependencies = [
+ "png",
  "quick-xml",
  "riv-format",
  "serde",
+ "ttf-parser",
 ]
 
 [[package]]
 name = "riv-runtime"
-version = "0.1.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "cc",
 ]
@@ -513,6 +521,12 @@ name = "termtree"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f50febec83f5ee1df3015341d8bd429f2d1cc62bcba7ea2076759d315084683"
+
+[[package]]
+name = "ttf-parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
 name = "unicode-ident"

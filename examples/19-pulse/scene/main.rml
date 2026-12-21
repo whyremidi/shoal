@@ -1,0 +1,16 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Dot" x="200" y="200" opacity="1">
+      <Ellipse width="160" height="160"/>
+      <Fill><SolidColor colorValue="FF3366FF"/></Fill>
+    </Shape>
+    <LinearAnimation name="pulse" fps="60" duration="60" loop="pingpong">
+      <KeyedObject object="Dot">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="1"/>
+          <KeyFrameDouble frame="60" value="0.2"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

@@ -240,3 +240,136 @@ fn missing_scene_is_reported() {
     let scene = parse_project_rml(&dir);
     assert!(scene.diagnostics.iter().any(|d| d.is_error()));
 }
+
+#[test]
+fn schema_lists_phase2_types() {
+    let ellipse = lookup_schema(&SchemaQuery {
+        name: Some("Ellipse".into()),
+        search: None,
+        animatable: false,
+        bindable: false,
+    });
+    assert_eq!(ellipse.types[0].type_key, 4);
+    let text = lookup_schema(&SchemaQuery {
+        name: Some("Text".into()),
+        search: None,
+        animatable: false,
+        bindable: false,
+    });
+    assert_eq!(text.types[0].name, "Text");
+}
+
+#[test]
+fn referenced_image_omits_embedded_bytes() {
+    let dir = temp_project();
+    fs::create_dir_all(dir.join("assets")).unwrap();
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/16-image/assets/badge.png"),
+        dir.join("assets/badge.png"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="64" height="64">
+    <Image name="Badge" x="0" y="0" asset="badge.png" embed="false"/>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled.diagnostics.iter().all(|d| !d.is_error()), "{:?}", compiled.diagnostics);
+    assert!(compiled.file.objects.iter().any(|o| o.type_key == 105));
+    assert!(!compiled.file.objects.iter().any(|o| o.type_key == 106));
+}
+
+#[test]
+fn jpeg_and_webp_embed() {
+    for file in ["swatch.jpg", "swatch.webp"] {
+        let dir = temp_project();
+        fs::create_dir_all(dir.join("assets")).unwrap();
+        fs::copy(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/assets").join(file),
+            dir.join("assets").join(file),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("scene/main.rml"),
+            format!(
+                r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="64" height="64">
+    <Image name="Swatch" x="0" y="0" asset="{file}"/>
+  </Artboard>
+</Rive>
+"#
+            ),
+        )
+        .unwrap();
+        let compiled = compile_project(&dir);
+        assert!(compiled.diagnostics.iter().all(|d| !d.is_error()), "{file}: {:?}", compiled.diagnostics);
+        assert!(compiled.file.objects.iter().any(|o| o.type_key == 105));
+        assert!(compiled.file.objects.iter().any(|o| o.type_key == 106));
+    }
+}
+
+#[test]
+fn svg_compiles_to_paths() {
+    let dir = temp_project();
+    fs::create_dir_all(dir.join("assets")).unwrap();
+    fs::write(
+        dir.join("assets/mark.svg"),
+        r##"<svg><rect x="4" y="4" width="20" height="12" fill="#ff0000"/></svg>"##,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="64" height="64">
+    <Svg asset="mark.svg" x="0" y="0"/>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled.diagnostics.iter().all(|d| !d.is_error()), "{:?}", compiled.diagnostics);
+    assert!(compiled.file.objects.iter().any(|o| o.type_key == 7));
+}
+
+#[test]
+fn rtl_and_fallback_text_compile() {
+    for (label, text) in [("rtl", "مرحبا"), ("fallback", "Hello 你")] {
+        let dir = temp_project();
+        fs::create_dir_all(dir.join("assets")).unwrap();
+        fs::copy(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/15-text/assets/Inter.ttf"),
+            dir.join("assets/Inter.ttf"),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("scene/main.rml"),
+            format!(
+                r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="200" height="80">
+    <Text name="Title" x="8" y="8" width="180" height="40" direction="{label}">
+      <TextValueRun text="{text}" style="Body"/>
+      <TextStylePaint name="Body" font="Inter.ttf" fontSize="24">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+    </Text>
+  </Artboard>
+</Rive>
+"#
+            ),
+        )
+        .unwrap();
+        let compiled = compile_project(&dir);
+        assert!(
+            compiled.diagnostics.iter().all(|d| !d.is_error()),
+            "{label}: {:?}",
+            compiled.diagnostics
+        );
+        assert!(compiled.file.objects.iter().any(|o| o.type_key == 134));
+    }
+}
