@@ -151,7 +151,8 @@ impl NativePlayer {
         seed: u32,
         time: f32,
     ) -> Result<Vec<u8>, RuntimeError> {
-        let mut pixels = vec![0u8; (width as usize) * (height as usize) * 4];
+        let len = rgba_buffer_len(width, height)?;
+        let mut pixels = vec![0u8; len];
         let mut err = vec![0u8; 512];
         let ok = unsafe {
             rive_stack_draw_rgba(
@@ -184,6 +185,30 @@ impl Drop for NativePlayer {
     }
 }
 
+/// Largest screenshot edge accepted by the player host.
+pub const MAX_SCREENSHOT_EDGE: u32 = 8192;
+
+pub fn rgba_buffer_len(width: u32, height: u32) -> Result<usize, RuntimeError> {
+    if width == 0 || height == 0 {
+        return Err(RuntimeError {
+            message: "screenshot width and height must be greater than 0".into(),
+        });
+    }
+    if width > MAX_SCREENSHOT_EDGE || height > MAX_SCREENSHOT_EDGE {
+        return Err(RuntimeError {
+            message: format!(
+                "screenshot size {width}x{height} exceeds the {MAX_SCREENSHOT_EDGE} pixel limit"
+            ),
+        });
+    }
+    (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or_else(|| RuntimeError {
+            message: format!("screenshot size {width}x{height} is too large"),
+        })
+}
+
 fn last_error_or(fallback: &str) -> String {
     unsafe {
         let ptr = rive_stack_last_error();
@@ -198,4 +223,18 @@ fn last_error_or(fallback: &str) -> String {
 fn c_buf_to_string(buf: &[u8]) -> String {
     let end = buf.iter().position(|b| *b == 0).unwrap_or(buf.len());
     String::from_utf8_lossy(&buf[..end]).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extreme_screenshot_size_is_an_error() {
+        let overflow = rgba_buffer_len(u32::MAX, u32::MAX).unwrap_err();
+        assert!(overflow.message.contains("exceeds") || overflow.message.contains("too large"));
+        let huge = rgba_buffer_len(u32::MAX, 2).unwrap_err();
+        assert!(huge.message.contains("exceeds") || huge.message.contains("too large"));
+        assert_eq!(rgba_buffer_len(64, 64).unwrap(), 64 * 64 * 4);
+    }
 }

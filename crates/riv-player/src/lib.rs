@@ -68,6 +68,7 @@ impl Player {
         height: u32,
         seed: u32,
     ) -> Result<Frame, RuntimeError> {
+        validate_screenshot_size(width, height).map_err(|message| RuntimeError { message })?;
         self.native.seek(time)?;
         let rgba = self.native.draw_rgba(width, height, seed, time)?;
         Ok(Frame {
@@ -76,6 +77,12 @@ impl Player {
             rgba,
         })
     }
+}
+
+pub fn validate_screenshot_size(width: u32, height: u32) -> Result<(), String> {
+    riv_runtime::rgba_buffer_len(width, height)
+        .map(|_| ())
+        .map_err(|err| err.message)
 }
 
 pub fn signature_diagnostics(file: &RivFile) -> Vec<SignatureDiagnostic> {
