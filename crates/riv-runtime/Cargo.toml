@@ -1,0 +1,11 @@
+[package]
+name = "riv-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unsafe FFI over the MIT rive-runtime and Rive Renderer"
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"

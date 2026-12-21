@@ -1,0 +1,11 @@
+[package]
+name = "riv-project"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Text project parser, schema, diagnostics, and compile"
+
+[dependencies]
+riv-format = { path = "../riv-format" }
+quick-xml = "0.37"
+serde = { version = "1", features = ["derive"] }

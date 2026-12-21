@@ -1,0 +1,228 @@
+use crate::diagnostic::Diagnostic;
+use quick_xml::events::Event;
+use quick_xml::Reader;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug)]
+pub struct RmlNode {
+    pub name: String,
+    pub attrs: BTreeMap<String, String>,
+    pub children: Vec<RmlNode>,
+    pub file: String,
+    pub line: u32,
+    pub column: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct ParsedScene {
+    pub roots: Vec<RmlNode>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+const PHASE1_TYPES: &[&str] = &[
+    "Rive",
+    "Artboard",
+    "Shape",
+    "Rectangle",
+    "Fill",
+    "SolidColor",
+];
+
+pub fn parse_project_rml(project: &Path) -> ParsedScene {
+    let mut files = Vec::new();
+    collect_rml(&project.join("scene"), &mut files);
+    files.sort();
+    let mut scene = ParsedScene {
+        roots: Vec::new(),
+        diagnostics: Vec::new(),
+    };
+    if files.is_empty() {
+        scene.diagnostics.push(Diagnostic::error(
+            "scene.missing",
+            project.join("scene").display().to_string(),
+            1,
+            1,
+            "project has no scene/*.rml files",
+        ));
+        return scene;
+    }
+    for file in files {
+        parse_file(&file, &mut scene);
+    }
+    scene
+}
+
+fn collect_rml(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_rml(&path, out);
+        } else if path.extension().and_then(|s| s.to_str()) == Some("rml") {
+            out.push(path);
+        }
+    }
+}
+
+fn parse_file(path: &Path, scene: &mut ParsedScene) {
+    let file = path.display().to_string();
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) => {
+            scene.diagnostics.push(Diagnostic::error(
+                "rml.read",
+                file,
+                1,
+                1,
+                err.to_string(),
+            ));
+            return;
+        }
+    };
+    let mut reader = Reader::from_str(&text);
+    reader.config_mut().trim_text(true);
+    let mut stack: Vec<RmlNode> = Vec::new();
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) => {
+                let node = node_from_event(&reader, &text, &file, e.name().as_ref(), e.attributes(), scene);
+                stack.push(node);
+            }
+            Ok(Event::Empty(e)) => {
+                let node = node_from_event(&reader, &text, &file, e.name().as_ref(), e.attributes(), scene);
+                push_node(&mut stack, node, scene);
+            }
+            Ok(Event::End(_)) => {
+                if let Some(node) = stack.pop() {
+                    push_node(&mut stack, node, scene);
+                }
+            }
+            Ok(Event::Eof) => break,
+            Ok(_) => {}
+            Err(err) => {
+                let pos = reader.buffer_position() as usize;
+                let (line, column) = line_col(&text, pos);
+                scene.diagnostics.push(Diagnostic::error(
+                    "rml.xml",
+                    file.clone(),
+                    line,
+                    column,
+                    err.to_string(),
+                ));
+                break;
+            }
+        }
+        buf.clear();
+    }
+    if !stack.is_empty() {
+        scene.diagnostics.push(Diagnostic::error(
+            "rml.unclosed",
+            file,
+            1,
+            1,
+            "unclosed RML element",
+        ));
+    }
+}
+
+fn node_from_event<'a, I>(
+    reader: &Reader<&[u8]>,
+    text: &str,
+    file: &str,
+    name_bytes: &[u8],
+    attributes: I,
+    scene: &mut ParsedScene,
+) -> RmlNode
+where
+    I: Iterator<Item = Result<quick_xml::events::attributes::Attribute<'a>, quick_xml::events::attributes::AttrError>>,
+{
+    let name = String::from_utf8_lossy(name_bytes).into_owned();
+    let pos = reader.buffer_position() as usize;
+    let (line, column) = line_col(text, pos);
+    if !PHASE1_TYPES.contains(&name.as_str()) {
+        scene.diagnostics.push(Diagnostic::warning(
+            "rml.unknown_type",
+            file,
+            line,
+            column,
+            format!("unknown RML type {name} is preserved as a warning in Phase 1"),
+        ));
+    }
+    let mut attrs = BTreeMap::new();
+    for attr in attributes.flatten() {
+        let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
+        let value = attr
+            .unescape_value()
+            .map(|v| v.into_owned())
+            .unwrap_or_default();
+        if !known_attr(&name, &key) {
+            scene.diagnostics.push(Diagnostic::warning(
+                "rml.unknown_attr",
+                file,
+                line,
+                column,
+                format!("unknown attribute {key} on {name} is not dropped silently"),
+            ));
+        }
+        attrs.insert(key, value);
+    }
+    RmlNode {
+        name,
+        attrs,
+        children: Vec::new(),
+        file: file.to_string(),
+        line,
+        column,
+    }
+}
+
+fn known_attr(ty: &str, key: &str) -> bool {
+    matches!(
+        (ty, key),
+        ("Rive", "version" | "kind")
+            | ("Artboard", "id" | "name" | "width" | "height" | "originX" | "originY")
+            | ("Shape", "id" | "name" | "x" | "y")
+            | ("Rectangle", "id" | "name" | "width" | "height" | "originX" | "originY")
+            | ("Fill", "id" | "name")
+            | ("SolidColor", "id" | "name" | "colorValue" | "color")
+    )
+}
+
+fn push_node(stack: &mut [RmlNode], node: RmlNode, scene: &mut ParsedScene) {
+    if let Some(parent) = stack.last_mut() {
+        parent.children.push(node);
+    } else if node.name == "Rive" {
+        scene.roots.extend(node.children);
+        if node.attrs.get("version").map(String::as_str) != Some("1") {
+            scene.diagnostics.push(Diagnostic::error(
+                "rml.version",
+                node.file,
+                node.line,
+                node.column,
+                "Rive root requires version=\"1\"",
+            ));
+        }
+    } else {
+        scene.roots.push(node);
+    }
+}
+
+fn line_col(text: &str, offset: usize) -> (u32, u32) {
+    let offset = offset.min(text.len());
+    let mut line = 1u32;
+    let mut column = 1u32;
+    for b in text[..offset].bytes() {
+        if b == b'\n' {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
+    (line, column)
+}

@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang llvm libstdc++-14-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev xvfb \
+            libgl1-mesa-dri
+      - name: Unit and CLI tests
+        run: cargo test --workspace -- --test-threads=1
+      - name: Build MIT runtime
+        run: |
+          chmod +x scripts/build-runtime.sh
+          ./scripts/build-runtime.sh
+      - name: Tests with runtime linked
+        env:
+          RIVE_STACK_RUNTIME_OUT: /tmp/rive-runtime/tests/out/release
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a cargo test --workspace -- --test-threads=1

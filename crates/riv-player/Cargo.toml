@@ -1,0 +1,14 @@
+[package]
+name = "riv-player"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Safe player host over riv-runtime"
+
+[dependencies]
+riv-format = { path = "../riv-format" }
+riv-runtime = { path = "../riv-runtime" }
+png = "=0.17.16"
+
+[dev-dependencies]
+riv-project = { path = "../riv-project" }

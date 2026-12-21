@@ -1,0 +1,46 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang llvm libstdc++-14-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev xvfb \
+            libgl1-mesa-dri
+      - name: Build MIT runtime
+        run: |
+          chmod +x scripts/build-runtime.sh
+          ./scripts/build-runtime.sh
+      - name: Build and test
+        env:
+          RIVE_STACK_RUNTIME_OUT: /tmp/rive-runtime/tests/out/release
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          xvfb-run -a cargo test --workspace -- --test-threads=1
+          cargo build -p riv-cli --release
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp target/release/rive-stack dist/rive-stack-linux-x86_64
+          tar -C dist -czf dist/rive-stack-linux-x86_64.tar.gz rive-stack-linux-x86_64
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          files: |
+            dist/rive-stack-linux-x86_64
+            dist/rive-stack-linux-x86_64.tar.gz
+          generate_release_notes: true

@@ -1,0 +1,8 @@
+[package]
+name = "riv-format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lossless .riv 7.6 reader and deterministic writer"
+
+[dependencies]
