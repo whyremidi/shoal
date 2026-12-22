@@ -1,4 +1,5 @@
 mod binary;
+pub mod data;
 mod indexes;
 mod model;
 pub mod property_fields;

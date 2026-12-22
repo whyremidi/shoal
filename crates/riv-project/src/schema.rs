@@ -59,6 +59,7 @@ fn phase1_types() -> Vec<SchemaType> {
             prop("height", 8, "float", true, true),
             prop("originX", 11, "float", true, true),
             prop("originY", 12, "float", true, true),
+            prop("viewModel", 583, "id", false, false),
         ]),
         ty("Shape", 3, vec![
             prop("name", 4, "string", false, false),
@@ -81,7 +82,165 @@ fn phase1_types() -> Vec<SchemaType> {
     ];
     types.extend(phase2_types());
     types.extend(phase3_types());
+    types.extend(phase4_data_types());
     types
+}
+
+fn phase4_data_types() -> Vec<SchemaType> {
+    let vm_prop = |name: &str, key: u16| {
+        ty(
+            name,
+            key,
+            vec![
+                prop("name", 557, "string", false, false),
+                prop("componentProps", 957, "uint", false, false),
+            ],
+        )
+    };
+    vec![
+        ty("ViewModel", 435, vec![
+            prop("name", 557, "string", false, false),
+            prop("viewModelType", 981, "uint", false, false),
+        ]),
+        ty("ViewModelInstance", 437, vec![
+            prop("name", 4, "string", false, false),
+            prop("viewModel", 566, "id", false, false),
+        ]),
+        vm_prop("ViewModelPropertyNumber", 431),
+        vm_prop("ViewModelPropertyString", 443),
+        vm_prop("ViewModelPropertyBoolean", 448),
+        vm_prop("ViewModelPropertyColor", 440),
+        vm_prop("ViewModelPropertyTrigger", 502),
+        vm_prop("ViewModelPropertyEnum", 509),
+        ty("ViewModelPropertyEnumCustom", 439, vec![
+            prop("name", 557, "string", false, false),
+            prop("componentProps", 957, "uint", false, false),
+            prop("enum", 574, "id", false, false),
+        ]),
+        vm_prop("ViewModelPropertyList", 434),
+        ty("ViewModelPropertyViewModel", 436, vec![
+            prop("name", 557, "string", false, false),
+            prop("componentProps", 957, "uint", false, false),
+            prop("viewModel", 565, "id", false, false),
+        ]),
+        vm_prop("ViewModelPropertyArtboard", 598),
+        vm_prop("ViewModelPropertyAssetImage", 585),
+        vm_prop("ViewModelPropertyAssetFont", 1034),
+        vm_prop("ViewModelPropertyAssetBlob", 1043),
+        vm_prop("ViewModelPropertySymbolListIndex", 564),
+        ty("ViewModelInstanceNumber", 442, vec![prop("propertyValue", 575, "float", false, true)]),
+        ty("ViewModelInstanceString", 433, vec![prop("propertyValue", 561, "string", false, true)]),
+        ty("ViewModelInstanceBoolean", 449, vec![prop("propertyValue", 593, "bool", false, true)]),
+        ty("ViewModelInstanceColor", 426, vec![prop("propertyValue", 555, "color", false, true)]),
+        ty("ViewModelInstanceTrigger", 501, vec![]),
+        ty("ViewModelInstanceEnum", 432, vec![prop("propertyValue", 560, "uint", false, true)]),
+        ty("ViewModelInstanceList", 441, vec![]),
+        ty("ViewModelInstanceListItem", 427, vec![
+            prop("viewModel", 549, "id", false, false),
+            prop("viewModelInstance", 550, "id", false, false),
+        ]),
+        ty("ViewModelInstanceViewModel", 444, vec![prop("propertyValue", 577, "id", false, true)]),
+        ty("ViewModelInstanceArtboard", 599, vec![prop("propertyValue", 846, "id", false, true)]),
+        ty("ViewModelInstanceAssetImage", 587, vec![prop("propertyValue", 824, "id", false, true)]),
+        ty("ViewModelInstanceAssetFont", 1035, vec![prop("propertyValue", 824, "id", false, true)]),
+        ty("ViewModelInstanceAssetBlob", 1044, vec![prop("propertyValue", 824, "id", false, true)]),
+        ty("ViewModelInstanceSymbolListIndex", 566, vec![prop("propertyValue", 814, "uint", false, true)]),
+        ty("DataEnum", 510, vec![]),
+        ty("DataEnumCustom", 438, vec![prop("name", 572, "string", false, false)]),
+        ty("DataEnumValue", 445, vec![
+            prop("key", 578, "string", false, false),
+            prop("value", 579, "string", false, false),
+        ]),
+        ty("DataBind", 446, vec![
+            prop("property", 586, "uint", false, false),
+            prop("flags", 587, "uint", false, false),
+            prop("converter", 660, "id", false, false),
+        ]),
+        ty("DataBindContext", 447, vec![
+            prop("property", 586, "uint", false, false),
+            prop("flags", 587, "uint", false, false),
+            prop("converter", 660, "id", false, false),
+            prop("path", 588, "bytes", false, false),
+        ]),
+        ty("DataBindPath", 643, vec![prop("path", 920, "bytes", false, false)]),
+        ty("CustomPropertyGroup", 548, vec![prop("name", 4, "string", false, false)]),
+        ty("CustomPropertyNumber", 127, vec![prop("propertyValue", 243, "float", true, true)]),
+        ty("CustomPropertyString", 130, vec![prop("propertyValue", 246, "string", false, true)]),
+        ty("CustomPropertyBoolean", 129, vec![prop("propertyValue", 245, "bool", true, true)]),
+        ty("CustomPropertyColor", 592, vec![prop("propertyValue", 836, "color", true, true)]),
+        ty("CustomPropertyTrigger", 613, vec![]),
+        ty("CustomPropertyEnum", 616, vec![
+            prop("propertyValue", 872, "uint", false, true),
+            prop("enum", 873, "id", false, false),
+        ]),
+        ty("DataConverterStringPad", 530, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterStringTrim", 532, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterToString", 490, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterStringRemoveZeros", 531, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterStringTemplate", 177, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterRounder", 489, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterOperation", 516, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterOperationValue", 500, vec![prop("operationValue", 681, "float", false, false)]),
+        ty("DataConverterRangeMapper", 519, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterInterpolator", 534, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterFormula", 536, vec![
+            prop("name", 662, "string", false, false),
+            prop("randomMode", 887, "uint", false, false),
+        ]),
+        ty("DataConverterToNumber", 617, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterBooleanNegate", 535, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterNumberToList", 568, vec![
+            prop("name", 662, "string", false, false),
+            prop("viewModel", 816, "id", false, false),
+        ]),
+        ty("DataConverterListToLength", 591, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterTrigger", 504, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterGroup", 499, vec![prop("name", 662, "string", false, false)]),
+        ty("DataConverterGroupItem", 498, vec![prop("converter", 679, "id", false, false)]),
+        ty("StringTemplateArgument", 156, vec![prop("name", 481, "string", false, false)]),
+        ty("StringTemplateArgumentString", 157, vec![
+            prop("name", 481, "string", false, false),
+            prop("propertyValue", 482, "string", false, true),
+        ]),
+        ty("StringTemplateArgumentNumber", 176, vec![
+            prop("name", 481, "string", false, false),
+            prop("propertyValue", 483, "float", false, true),
+        ]),
+        ty("FormulaToken", 537, vec![]),
+        ty("FormulaTokenArgumentSeparator", 538, vec![]),
+        ty("FormulaTokenParenthesis", 539, vec![]),
+        ty("FormulaTokenParenthesisClose", 540, vec![]),
+        ty("FormulaTokenOperation", 541, vec![prop("operationType", 775, "uint", false, false)]),
+        ty("FormulaTokenFunction", 542, vec![prop("functionType", 776, "uint", false, false)]),
+        ty("FormulaTokenValue", 543, vec![prop("operationValue", 777, "float", false, false)]),
+        ty("FormulaTokenParenthesisOpen", 544, vec![]),
+        ty("FormulaTokenInput", 545, vec![]),
+        ty("BindableProperty", 9, vec![]),
+        ty("BindablePropertyString", 471, vec![prop("propertyValue", 635, "string", false, true)]),
+        ty("BindablePropertyBoolean", 472, vec![prop("propertyValue", 634, "bool", false, true)]),
+        ty("BindablePropertyNumber", 473, vec![prop("propertyValue", 636, "float", false, true)]),
+        ty("BindablePropertyEnum", 474, vec![prop("propertyValue", 637, "uint", false, true)]),
+        ty("BindablePropertyColor", 475, vec![prop("propertyValue", 638, "color", false, true)]),
+        ty("BindablePropertyTrigger", 503, vec![prop("propertyValue", 686, "uint", false, true)]),
+        ty("BindablePropertyInteger", 567, vec![prop("propertyValue", 686, "uint", false, true)]),
+        ty("BindablePropertyAsset", 588, vec![prop("propertyValue", 824, "id", false, true)]),
+        ty("BindablePropertyList", 590, vec![]),
+        ty("BindablePropertyId", 596, vec![prop("propertyValue", 823, "id", false, true)]),
+        ty("BindablePropertyArtboard", 597, vec![prop("propertyValue", 846, "id", false, true)]),
+        ty("BindablePropertyViewModel", 662, vec![prop("propertyValue", 577, "id", false, true)]),
+        ty("ListenerInputTypeViewModel", 660, vec![prop("path", 963, "bytes", false, false)]),
+        ty("ListenerViewModelChange", 487, vec![]),
+        ty("TransitionViewModelCondition", 482, vec![prop("opValue", 650, "uint", false, false)]),
+        ty("TransitionPropertyViewModelComparator", 479, vec![]),
+        ty("TransitionValueBooleanComparator", 481, vec![prop("value", 647, "bool", false, false)]),
+        ty("TransitionValueColorComparator", 483, vec![prop("value", 651, "color", false, false)]),
+        ty("TransitionValueNumberComparator", 484, vec![prop("value", 652, "float", false, false)]),
+        ty("TransitionValueEnumComparator", 485, vec![prop("value", 653, "uint", false, false)]),
+        ty("TransitionValueStringComparator", 486, vec![prop("value", 654, "string", false, false)]),
+        ty("TransitionValueTriggerComparator", 505, vec![]),
+        ty("TransitionValueAssetComparator", 602, vec![]),
+        ty("TransitionValueArtboardComparator", 630, vec![]),
+    ]
 }
 
 fn phase2_types() -> Vec<SchemaType> {
@@ -137,7 +296,10 @@ fn phase2_types() -> Vec<SchemaType> {
             prop("workEnd", 61, "uint", false, false),
             prop("enableWorkArea", 62, "bool", false, false),
         ]),
-        ty("NestedArtboard", 92, vec![prop("artboard", 197, "string", false, false)]),
+        ty("NestedArtboard", 92, vec![
+            prop("artboard", 197, "string", false, false),
+            prop("isStateful", 1014, "bool", false, false),
+        ]),
         ty("DrawRules", 49, vec![prop("drawTargetId", 121, "id", true, false)]),
         ty("DrawTarget", 48, vec![
             prop("drawableId", 119, "id", false, false),
