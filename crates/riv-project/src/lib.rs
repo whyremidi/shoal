@@ -2,6 +2,7 @@ mod assets;
 mod compile;
 mod diagnostic;
 mod import;
+mod layout;
 mod manifest;
 mod phase3;
 mod rml;

@@ -129,6 +129,17 @@ pub fn compile_animation(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
                     }
                     continue;
                 }
+                if frame.name == "KeyFrameUint" {
+                    let mut keyframe = RivObject::new(450);
+                    keyframe.set(67, FieldKind::Uint, PropertyValue::Uint(parse_f32(frame, "frame", 0.0, ctx.diagnostics) as u64));
+                    let interpolation = frame.attrs.get("interpolation").map(String::as_str).unwrap_or("linear");
+                    let hold = interpolation == "hold";
+                    keyframe.set(68, FieldKind::Uint, PropertyValue::Uint(if hold { 0 } else { 1 }));
+                    keyframe.set(69, FieldKind::Uint, PropertyValue::Uint(u32::MAX as u64));
+                    keyframe.set(631, FieldKind::Uint, PropertyValue::Uint(parse_f32(frame, "value", 0.0, ctx.diagnostics) as u64));
+                    file.objects.push(keyframe);
+                    continue;
+                }
                 if frame.name != "KeyFrameDouble" {
                     continue;
                 }

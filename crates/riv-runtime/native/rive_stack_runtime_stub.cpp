@@ -47,5 +47,13 @@ int rive_stack_draw_rgba(void*, uint32_t, uint32_t, uint32_t, float, uint8_t*, c
     }
     return 0;
 }
+int rive_stack_draw_rgba_fit(void*, uint32_t, uint32_t, uint32_t, float, uint32_t, uint8_t*, char* err, size_t err_len)
+{
+    if (err && err_len)
+    {
+        snprintf(err, err_len, "%s", g_error);
+    }
+    return 0;
+}
 const char* rive_stack_last_error(void) { return g_error; }
 }

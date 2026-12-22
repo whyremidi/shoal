@@ -125,6 +125,27 @@ const KNOWN_TYPES: &[&str] = &[
     "NestedStateMachine",
     "Event",
     "FocusData",
+    "LayoutComponent",
+    "LayoutComponentStyle",
+    "LayoutSizingStyle",
+    "LayoutNodeStyle",
+    "LayoutParticipant",
+    "NestedArtboardLayout",
+    "NestedArtboardLeaf",
+    "ArtboardComponentList",
+    "ArtboardComponentListOverride",
+    "ArtboardListMapRule",
+    "ForegroundLayoutDrawable",
+    "ListPath",
+    "ScrollConstraint",
+    "ScrollBarConstraint",
+    "ScrollPhysics",
+    "ClampedScrollPhysics",
+    "ElasticScrollPhysics",
+    "DraggableConstraint",
+    "GridTrack",
+    "GridItemPlacement",
+    "KeyFrameUint",
 ];
 
 pub fn authored_type(name: &str) -> bool {
@@ -289,7 +310,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
     matches!(
         (ty, key),
         ("Rive", "version" | "kind")
-            | ("Artboard", "width" | "height" | "originX" | "originY" | "defaultStateMachine")
+            | ("Artboard", "width" | "height" | "originX" | "originY" | "defaultStateMachine" | "style" | "clip" | "fractionalWidth" | "fractionalHeight")
             | (
                 "Shape" | "Node" | "Group" | "Solo" | "Image" | "Text" | "NestedArtboard" | "TextInput",
                 "x" | "y" | "rotation" | "scaleX" | "scaleY" | "opacity"
@@ -336,6 +357,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("KeyedObject", "object")
             | ("KeyedProperty", "property")
             | ("KeyFrameDouble", "frame" | "value" | "interpolation" | "interpolator")
+            | ("KeyFrameUint", "frame" | "value" | "interpolation" | "interpolator")
             | ("CubicInterpolator" | "CubicValueInterpolator", "x1" | "y1" | "x2" | "y2")
             | ("ElasticInterpolator", "easing" | "amplitude" | "period")
             | ("StateMachineNumber" | "StateMachineBool", "value")
@@ -364,6 +386,111 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("NestedLinearAnimation", "animation" | "artboard" | "mix")
             | ("NestedStateMachine", "animation" | "artboard")
             | ("FocusData", "canFocus")
+            | (
+                "LayoutComponent",
+                "style" | "clip" | "width" | "height" | "fractionalWidth" | "fractionalHeight" | "x" | "y"
+            )
+            | (
+                "LayoutComponentStyle",
+                "layoutType"
+                    | "flexDirection"
+                    | "flexWrap"
+                    | "direction"
+                    | "layoutAlignment"
+                    | "padding"
+                    | "paddingLeft"
+                    | "paddingRight"
+                    | "paddingTop"
+                    | "paddingBottom"
+                    | "marginLeft"
+                    | "marginRight"
+                    | "marginTop"
+                    | "marginBottom"
+                    | "gap"
+                    | "gapHorizontal"
+                    | "gapVertical"
+                    | "borderLeft"
+                    | "borderRight"
+                    | "borderTop"
+                    | "borderBottom"
+                    | "positionType"
+                    | "positionLeft"
+                    | "positionRight"
+                    | "positionTop"
+                    | "positionBottom"
+                    | "cornerRadius"
+                    | "cornerRadiusTL"
+                    | "cornerRadiusTR"
+                    | "cornerRadiusBL"
+                    | "cornerRadiusBR"
+                    | "animationStyle"
+                    | "interpolation"
+                    | "interpolationTime"
+                    | "interpolator"
+                    | "layoutWidthScaleType"
+                    | "layoutHeightScaleType"
+                    | "widthUnits"
+                    | "heightUnits"
+                    | "minWidth"
+                    | "maxWidth"
+                    | "minHeight"
+                    | "maxHeight"
+                    | "hugUnbounded"
+            )
+            | (
+                "LayoutSizingStyle" | "LayoutNodeStyle" | "LayoutParticipant",
+                "layoutWidthScaleType"
+                    | "layoutHeightScaleType"
+                    | "widthUnits"
+                    | "heightUnits"
+                    | "minWidth"
+                    | "maxWidth"
+                    | "minHeight"
+                    | "maxHeight"
+                    | "hugUnbounded"
+                    | "width"
+                    | "height"
+                    | "fractionalWidth"
+                    | "fractionalHeight"
+            )
+            | (
+                "NestedArtboardLayout" | "NestedArtboardLeaf",
+                "artboard"
+                    | "x"
+                    | "y"
+                    | "width"
+                    | "height"
+                    | "isStateful"
+                    | "instanceWidth"
+                    | "instanceHeight"
+                    | "instanceWidthScaleType"
+                    | "instanceHeightScaleType"
+                    | "fit"
+                    | "fitToLayoutParent"
+                    | "alignmentX"
+                    | "alignmentY"
+            )
+            | ("ArtboardComponentList" | "ListPath", "listSource" | "x" | "y")
+            | ("ArtboardComponentListOverride" | "ArtboardListMapRule", "artboard" | "viewModel")
+            | ("ForegroundLayoutDrawable", "x" | "y")
+            | (
+                "ScrollConstraint",
+                "scrollOffsetX"
+                    | "scrollOffsetY"
+                    | "scrollPercentX"
+                    | "scrollPercentY"
+                    | "snap"
+                    | "physics"
+                    | "physicsType"
+                    | "virtualize"
+                    | "infinite"
+                    | "interactive"
+            )
+            | ("ScrollBarConstraint", "scrollConstraint" | "autoSize")
+            | ("ElasticScrollPhysics", "friction" | "speedMultiplier" | "elasticFactor")
+            | ("DraggableConstraint", "direction")
+            | ("GridTrack", "collection" | "trackValue" | "trackMaxValue")
+            | ("GridItemPlacement", "gridColumn" | "gridRow" | "gridColumnSpan" | "gridRowSpan")
     )
 }
 

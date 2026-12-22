@@ -795,6 +795,16 @@ int rive_stack_advance_scene(void* raw, float seconds)
     return 1;
 }
 
+int rive_stack_draw_rgba_fit(void* raw,
+                             uint32_t width,
+                             uint32_t height,
+                             uint32_t seed,
+                             float time,
+                             uint32_t fit,
+                             uint8_t* pixels,
+                             char* err,
+                             size_t err_len);
+
 int rive_stack_draw_rgba(void* raw,
                          uint32_t width,
                          uint32_t height,
@@ -803,6 +813,19 @@ int rive_stack_draw_rgba(void* raw,
                          uint8_t* pixels,
                          char* err,
                          size_t err_len)
+{
+    return rive_stack_draw_rgba_fit(raw, width, height, seed, time, 1, pixels, err, err_len);
+}
+
+int rive_stack_draw_rgba_fit(void* raw,
+                             uint32_t width,
+                             uint32_t height,
+                             uint32_t seed,
+                             float time,
+                             uint32_t fit,
+                             uint8_t* pixels,
+                             char* err,
+                             size_t err_len)
 {
     auto* player = static_cast<Player*>(raw);
     if (!player || !player->artboard || !pixels || width == 0 || height == 0)
@@ -837,6 +860,12 @@ int rive_stack_draw_rgba(void* raw,
             player->artboard->advance(time);
         }
     }
+    if (fit == 7)
+    {
+        player->artboard->width(static_cast<float>(width));
+        player->artboard->height(static_cast<float>(height));
+        player->artboard->advance(0.0f);
+    }
     auto* artboard = player->artboard.get();
 
     GLuint tex = 0;
@@ -868,8 +897,20 @@ int rive_stack_draw_rgba(void* raw,
         renderer.save();
         AABB artboardBounds(0, 0, artboard->width(), artboard->height());
         AABB frameBounds(0, 0, static_cast<float>(width), static_cast<float>(height));
+        Fit drawFit = Fit::contain;
+        switch (fit)
+        {
+            case 0: drawFit = Fit::fill; break;
+            case 2: drawFit = Fit::cover; break;
+            case 3: drawFit = Fit::fitWidth; break;
+            case 4: drawFit = Fit::fitHeight; break;
+            case 5: drawFit = Fit::none; break;
+            case 6: drawFit = Fit::scaleDown; break;
+            case 7: drawFit = Fit::layout; break;
+            default: drawFit = Fit::contain; break;
+        }
         renderer.transform(
-            computeAlignment(Fit::contain, Alignment::center, frameBounds, artboardBounds));
+            computeAlignment(drawFit, Alignment::center, frameBounds, artboardBounds));
         artboard->draw(&renderer);
         renderer.restore();
         g_liveRenderer = nullptr;

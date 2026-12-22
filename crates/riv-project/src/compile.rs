@@ -407,6 +407,7 @@ fn compile_artboard(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
     } else if !ctx.machines.is_empty() {
         set_uint(file, artboard_object, 236, 0);
     }
+    crate::layout::finish_artboard(node, artboard_object, &mut next_index, file, ctx);
     ctx.artboard_animations.insert(ctx.artboard.clone(), ctx.animations.clone());
     ctx.artboard_machines.insert(ctx.artboard.clone(), ctx.machines.clone());
 }
@@ -949,6 +950,9 @@ pub(crate) fn compile_child(
         }
         "Svg" => compile_svg(node, parent_id, next_index, file, ctx),
         "Psd" => compile_psd(node, parent_id, next_index, file, ctx),
+        other if crate::layout::compile_child(node, parent_id, next_index, file, ctx) => {
+            let _ = other;
+        }
         other if crate::phase3::compile_child(node, parent_id, next_index, file, ctx) => {
             let _ = other;
         }
@@ -1482,7 +1486,7 @@ pub(crate) fn property_key(name: &str) -> u16 {
         "length" => 89,
         "drawableFlags" => 129,
         "drawTargetId" | "drawOrder" => 121,
-        other => other.parse().unwrap_or(13),
+        other => crate::layout::property_key(other).unwrap_or_else(|| other.parse().unwrap_or(13)),
     }
 }
 

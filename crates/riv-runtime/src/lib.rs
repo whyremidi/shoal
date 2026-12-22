@@ -60,6 +60,17 @@ extern "C" {
         err: *mut c_char,
         err_len: usize,
     ) -> c_int;
+    fn rive_stack_draw_rgba_fit(
+        player: *mut RawPlayer,
+        width: u32,
+        height: u32,
+        seed: u32,
+        time: f32,
+        fit: u32,
+        pixels: *mut u8,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> c_int;
     fn rive_stack_last_error() -> *const c_char;
 }
 
@@ -287,16 +298,28 @@ impl NativePlayer {
         seed: u32,
         time: f32,
     ) -> Result<Vec<u8>, RuntimeError> {
+        self.draw_rgba_fit(width, height, seed, time, 1)
+    }
+
+    pub fn draw_rgba_fit(
+        &mut self,
+        width: u32,
+        height: u32,
+        seed: u32,
+        time: f32,
+        fit: u32,
+    ) -> Result<Vec<u8>, RuntimeError> {
         let len = rgba_buffer_len(width, height)?;
         let mut pixels = vec![0u8; len];
         let mut err = vec![0u8; 512];
         let ok = unsafe {
-            rive_stack_draw_rgba(
+            rive_stack_draw_rgba_fit(
                 self.raw,
                 width,
                 height,
                 seed,
                 time,
+                fit,
                 pixels.as_mut_ptr(),
                 err.as_mut_ptr() as *mut c_char,
                 err.len(),
