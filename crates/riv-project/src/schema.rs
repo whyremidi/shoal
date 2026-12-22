@@ -81,6 +81,7 @@ fn phase1_types() -> Vec<SchemaType> {
     ];
     types.extend(phase2_types());
     types.extend(phase3_types());
+    types.extend(phase4_audio_types());
     types
 }
 
@@ -183,6 +184,33 @@ fn phase3_types() -> Vec<SchemaType> {
         ty("Mesh", 109, vec![prop("triangles", 223, "bytes", false, false)]),
         ty("IKConstraint", 81, vec![prop("strength", 172, "float", true, true)]),
         ty("KeyFrameId", 50, vec![prop("value", 122, "id", false, false)]),
+        ty("KeyFrameCallback", 171, vec![prop("frame", 67, "uint", false, false)]),
+    ]
+}
+
+fn phase4_audio_types() -> Vec<SchemaType> {
+    vec![
+        ty("AudioAsset", 406, vec![
+            prop("name", 203, "string", false, false),
+            prop("volume", 530, "float", true, true),
+        ]),
+        ty("BlobAsset", 649, vec![prop("name", 203, "string", false, false)]),
+        ty("Event", 128, vec![prop("name", 4, "string", false, false)]),
+        ty("OpenUrlEvent", 131, vec![
+            prop("name", 4, "string", false, false),
+            prop("url", 248, "string", false, false),
+            prop("target", 249, "uint", false, false),
+        ]),
+        ty("AudioEvent", 407, vec![
+            prop("name", 4, "string", false, false),
+            prop("asset", 408, "id", false, false),
+        ]),
+        ty("CustomPropertyNumber", 127, vec![prop("propertyValue", 243, "float", true, true)]),
+        ty("CustomPropertyString", 130, vec![prop("propertyValue", 246, "string", true, true)]),
+        ty("CustomPropertyBoolean", 129, vec![prop("propertyValue", 245, "bool", true, true)]),
+        ty("CustomPropertyColor", 592, vec![prop("propertyValue", 836, "color", true, true)]),
+        ty("CustomPropertyTrigger", 613, vec![prop("name", 4, "string", false, false)]),
+        ty("CustomPropertyEnum", 616, vec![prop("propertyValue", 872, "uint", true, true)]),
     ]
 }
 

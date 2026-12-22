@@ -50,6 +50,28 @@ extern "C" {
     ) -> c_int;
     fn rive_stack_gamepad_disconnect(player: *mut RawPlayer, device: c_int) -> c_int;
     fn rive_stack_advance_scene(player: *mut RawPlayer, seconds: f32) -> c_int;
+    fn rive_stack_event_count(player: *mut RawPlayer) -> c_int;
+    fn rive_stack_event_name(
+        player: *mut RawPlayer,
+        index: c_int,
+        out: *mut c_char,
+        out_len: usize,
+    ) -> c_int;
+    fn rive_stack_render_audio(
+        player: *mut RawPlayer,
+        animation: *const c_char,
+        time: f32,
+        duration: f32,
+        sample_rate: u32,
+        samples: *mut f32,
+        max_frames: u32,
+        out_frames: *mut u32,
+        out_channels: *mut u32,
+        out_rate: *mut u32,
+        out_duration: *mut f32,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> c_int;
     fn rive_stack_draw_rgba(
         player: *mut RawPlayer,
         width: u32,
@@ -66,6 +88,15 @@ extern "C" {
 #[derive(Debug)]
 pub struct RuntimeError {
     pub message: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct AudioCapture {
+    pub sample_rate: u32,
+    pub channels: u32,
+    pub frames: u32,
+    pub duration: f32,
+    pub samples: Vec<f32>,
 }
 
 impl std::fmt::Display for RuntimeError {
@@ -278,6 +309,77 @@ impl NativePlayer {
                 message: last_error_or("scene advance failed"),
             })
         }
+    }
+
+    pub fn events(&mut self) -> Vec<String> {
+        let count = unsafe { rive_stack_event_count(self.raw) }.max(0) as usize;
+        let mut names = Vec::with_capacity(count);
+        for index in 0..count {
+            let mut buf = vec![0u8; 256];
+            let ok = unsafe {
+                rive_stack_event_name(
+                    self.raw,
+                    index as c_int,
+                    buf.as_mut_ptr() as *mut c_char,
+                    buf.len(),
+                )
+            };
+            if ok == 1 {
+                names.push(c_buf_to_string(&buf));
+            }
+        }
+        names
+    }
+
+    pub fn render_audio(
+        &mut self,
+        animation: Option<&str>,
+        time: f32,
+        duration: Option<f32>,
+        sample_rate: u32,
+    ) -> Result<AudioCapture, RuntimeError> {
+        let rate = if sample_rate == 0 { 48_000 } else { sample_rate };
+        let capture_hint = duration.unwrap_or(1.0).max(0.0);
+        let max_frames = ((capture_hint * rate as f32).ceil() as u32).saturating_add(rate);
+        let max_channels = 2u32;
+        let mut samples = vec![0f32; (max_frames as usize).saturating_mul(max_channels as usize)];
+        let mut frames = 0u32;
+        let mut channels = 0u32;
+        let mut out_rate = 0u32;
+        let mut out_duration = 0f32;
+        let mut err = vec![0u8; 512];
+        let c_animation = std::ffi::CString::new(animation.unwrap_or("")).unwrap_or_default();
+        let ok = unsafe {
+            rive_stack_render_audio(
+                self.raw,
+                c_animation.as_ptr(),
+                time,
+                duration.unwrap_or(-1.0),
+                rate,
+                samples.as_mut_ptr(),
+                max_frames,
+                &mut frames,
+                &mut channels,
+                &mut out_rate,
+                &mut out_duration,
+                err.as_mut_ptr() as *mut c_char,
+                err.len(),
+            )
+        };
+        if ok != 1 {
+            return Err(RuntimeError {
+                message: c_buf_to_string(&err),
+            });
+        }
+        let count = (frames as usize).saturating_mul(channels.max(1) as usize);
+        samples.truncate(count);
+        Ok(AudioCapture {
+            sample_rate: out_rate,
+            channels,
+            frames,
+            duration: out_duration,
+            samples,
+        })
     }
 
     pub fn draw_rgba(

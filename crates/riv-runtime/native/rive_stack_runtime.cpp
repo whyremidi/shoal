@@ -1,6 +1,8 @@
 #include "rive/animation/linear_animation_instance.hpp"
 #include "rive/animation/state_machine_instance.hpp"
 #include "rive/artboard.hpp"
+#include "rive/audio/audio_engine.hpp"
+#include "rive/event.hpp"
 #include "rive/input/focus_manager.hpp"
 #include "rive/input/focusable.hpp"
 #include "rive/input/gamepad_snapshot.hpp"
@@ -64,7 +66,47 @@ struct Player
     bool holdPose = false;
     std::string hitName;
     rcp<FileAssetLoader> loader;
+    rcp<AudioEngine> audio;
+    std::vector<std::string> events;
 };
+
+static void attach_audio(Player* player, uint32_t sample_rate)
+{
+#ifdef WITH_RIVE_AUDIO
+    if (!player || !player->artboard)
+    {
+        return;
+    }
+    if (!player->audio || (sample_rate != 0 && player->audio->sampleRate() != sample_rate))
+    {
+        player->audio = AudioEngine::Make(AudioEngine::defaultNumChannels,
+                                          sample_rate == 0 ? AudioEngine::defaultSampleRate : sample_rate);
+    }
+    if (player->audio)
+    {
+        player->artboard->audioEngine(player->audio);
+    }
+#else
+    (void)player;
+    (void)sample_rate;
+#endif
+}
+
+static void harvest_events(Player* player)
+{
+    if (!player || !player->machine)
+    {
+        return;
+    }
+    for (size_t i = 0; i < player->machine->reportedEventCount(); ++i)
+    {
+        Event* event = player->machine->reportedEventAt(i).event();
+        if (event)
+        {
+            player->events.push_back(event->name());
+        }
+    }
+}
 
 class DirectoryAssetLoader : public FileAssetLoader
 {
@@ -472,6 +514,7 @@ void* rive_stack_load_with_assets(
     player->artboard = std::move(artboard);
     player->bytes.assign(bytes, bytes + len);
     player->loader = std::move(loader);
+    attach_audio(player, AudioEngine::defaultSampleRate);
     player->artboard->advance(0.0f);
     return player;
 }
@@ -491,7 +534,9 @@ int rive_stack_select_artboard(void* raw, const char* name)
     player->animation.reset();
     player->machine.reset();
     player->holdPose = false;
+    player->events.clear();
     player->artboard = std::move(artboard);
+    attach_audio(player, player->audio ? player->audio->sampleRate() : AudioEngine::defaultSampleRate);
     player->artboard->advance(0.0f);
     return 1;
 }
@@ -647,7 +692,11 @@ int rive_stack_pointer(void* raw, int action, float x, float y)
         {
             result = player->machine->pointerMove(point);
         }
+        // Listener events reported by the pointer are applied, then cleared,
+        // at the start of the next advance. Capture them first.
+        harvest_events(player);
         player->machine->advanceAndApply(0.0f);
+        harvest_events(player);
     }
     player->artboard->advance(0.0f);
     HitInfo info;
@@ -713,7 +762,9 @@ int rive_stack_key(void* raw, int key, int modifiers, int pressed)
         static_cast<rive::KeyModifiers>(static_cast<uint8_t>(modifiers)),
         pressed != 0,
         false);
+    harvest_events(player);
     player->machine->advanceAndApply(0.0f);
+    harvest_events(player);
     player->holdPose = true;
     return 1;
 }
@@ -782,6 +833,7 @@ int rive_stack_advance_scene(void* raw, float seconds)
     if (rive_stack_ensure_machine(player))
     {
         player->machine->advanceAndApply(seconds);
+        harvest_events(player);
     }
     else if (player->animation)
     {
@@ -897,6 +949,160 @@ int rive_stack_draw_rgba(void* raw,
         std::memcpy(row.data(), top, stride);
         std::memcpy(top, bottom, stride);
         std::memcpy(bottom, row.data(), stride);
+    }
+    return 1;
+}
+
+int rive_stack_event_count(void* raw)
+{
+    auto* player = static_cast<Player*>(raw);
+    harvest_events(player);
+    return player ? static_cast<int>(player->events.size()) : 0;
+}
+
+int rive_stack_event_name(void* raw, int index, char* out, size_t out_len)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || index < 0 || static_cast<size_t>(index) >= player->events.size() || !out || out_len == 0)
+    {
+        return 0;
+    }
+    std::snprintf(out, out_len, "%s", player->events[static_cast<size_t>(index)].c_str());
+    return 1;
+}
+
+int rive_stack_render_audio(
+    void* raw,
+    const char* animation,
+    float time,
+    float duration,
+    uint32_t sample_rate,
+    float* samples,
+    uint32_t max_frames,
+    uint32_t* out_frames,
+    uint32_t* out_channels,
+    uint32_t* out_rate,
+    float* out_duration,
+    char* err,
+    size_t err_len)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !samples || !out_frames || !out_channels || !out_rate)
+    {
+        set_error(err, err_len, "invalid render-audio request");
+        return 0;
+    }
+    File::deterministicMode = true;
+    uint32_t rate = sample_rate == 0 ? 48000 : sample_rate;
+    attach_audio(player, rate);
+    if (!player->audio)
+    {
+        set_error(err, err_len, "audio engine failed to start");
+        return 0;
+    }
+    player->animation.reset();
+    player->machine.reset();
+    player->artboard->reset();
+    player->artboard->advance(0.0f);
+    attach_audio(player, rate);
+
+    std::unique_ptr<LinearAnimationInstance> animation_instance;
+    if (animation && animation[0])
+    {
+        for (size_t i = 0; i < player->artboard->animationCount(); ++i)
+        {
+            if (player->artboard->animationNameAt(i) == animation)
+            {
+                animation_instance = player->artboard->animationAt(i);
+                break;
+            }
+        }
+        if (!animation_instance)
+        {
+            set_error(err, err_len, "animation was not found");
+            return 0;
+        }
+        if (time > 0.0f)
+        {
+            animation_instance->advanceAndApply(time);
+        }
+        else
+        {
+            animation_instance->advanceAndApply(0.0f);
+        }
+    }
+    else if (rive_stack_ensure_machine(player))
+    {
+        if (time > 0.0f)
+        {
+            player->machine->advanceAndApply(time);
+        }
+    }
+
+    float capture = duration;
+    if (capture < 0.0f)
+    {
+        if (animation_instance)
+        {
+            capture = animation_instance->durationSeconds();
+        }
+        else
+        {
+            capture = 1.0f;
+        }
+    }
+    if (capture < 0.0f)
+    {
+        capture = 0.0f;
+    }
+    uint32_t channels = player->audio->channels();
+    uint32_t engine_rate = player->audio->sampleRate();
+    uint32_t frames = static_cast<uint32_t>(std::llround(static_cast<double>(capture) * engine_rate));
+    if (frames > max_frames)
+    {
+        frames = max_frames;
+    }
+    uint32_t written = 0;
+    while (written < frames)
+    {
+        uint32_t block = std::min<uint32_t>(128, frames - written);
+        float dt = static_cast<float>(block) / static_cast<float>(engine_rate);
+        if (animation_instance)
+        {
+            animation_instance->advanceAndApply(dt);
+            player->artboard->advance(0.0f);
+        }
+        else if (player->machine)
+        {
+            player->machine->advanceAndApply(dt);
+            harvest_events(player);
+        }
+        else
+        {
+            player->artboard->advance(dt);
+        }
+        uint64_t frames_read = 0;
+        if (!player->audio->readAudioFrames(samples + written * channels, block, &frames_read))
+        {
+            set_error(err, err_len, "audio engine failed to mix frames");
+            return 0;
+        }
+        if (frames_read < block)
+        {
+            std::fill(samples + (written + frames_read) * channels,
+                      samples + (written + block) * channels,
+                      0.0f);
+        }
+        written += block;
+    }
+    player->animation = std::move(animation_instance);
+    player->holdPose = true;
+    *out_frames = frames;
+    *out_channels = channels;
+    *out_rate = engine_rate;
+    if (out_duration)
+    {
+        *out_duration = capture;
     }
     return 1;
 }

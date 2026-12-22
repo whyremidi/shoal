@@ -47,7 +47,6 @@ const TYPE_MESH: u16 = 109;
 const TYPE_MESH_VERTEX: u16 = 108;
 const TYPE_NESTED_LINEAR: u16 = 97;
 const TYPE_NESTED_MACHINE: u16 = 95;
-const TYPE_EVENT: u16 = 128;
 const TYPE_LISTENER: u16 = 654;
 const TYPE_LISTENER_INPUT: u16 = 658;
 const TYPE_LISTENER_KEYBOARD: u16 = 665;
@@ -112,6 +111,10 @@ pub fn compile_animation(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
             keyed_property.set(53, FieldKind::Uint, PropertyValue::Uint(key as u64));
             file.objects.push(keyed_property);
             for frame in &property.children {
+                if frame.name == "KeyFrameCallback" {
+                    crate::audio::write_keyframe_callback(frame, file, ctx);
+                    continue;
+                }
                 if frame.name == "KeyFrameId" {
                     let mut keyframe = RivObject::new(50);
                     keyframe.set(67, FieldKind::Uint, PropertyValue::Uint(parse_f32(frame, "frame", 0.0, ctx.diagnostics) as u64));
@@ -753,16 +756,6 @@ pub fn compile_child(
                 };
                 ctx.pending.push(pending);
             }
-            true
-        }
-        "Event" => {
-            let index = *next_index;
-            *next_index += 1;
-            let mut event = RivObject::new(TYPE_EVENT);
-            set_name(&mut event, node);
-            event.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
-            remember(&mut event, node, index, ctx);
-            file.objects.push(event);
             true
         }
         "FocusData" => {
