@@ -35,6 +35,88 @@ const PROP_CLIP: u16 = 196;
 const PROP_STYLE: u16 = 494;
 const PROP_FRACTIONAL_WIDTH: u16 = 706;
 const PROP_FRACTIONAL_HEIGHT: u16 = 707;
+const PROP_VIEW_MODEL_NAME: u16 = 557;
+
+const VIEW_MODEL_PROPERTIES: &[(&str, u16)] = &[
+    ("ViewModelPropertyNumber", 431),
+    ("ViewModelPropertyString", 443),
+    ("ViewModelPropertyBoolean", 448),
+    ("ViewModelPropertyColor", 440),
+    ("ViewModelPropertyTrigger", 502),
+    ("ViewModelPropertyEnum", 509),
+    ("ViewModelPropertyEnumCustom", 439),
+    ("ViewModelPropertyList", 434),
+    ("ViewModelPropertyViewModel", 436),
+    ("ViewModelPropertyArtboard", 598),
+    ("ViewModelPropertyAssetImage", 585),
+    ("ViewModelPropertyAssetFont", 1034),
+    ("ViewModelPropertyAssetBlob", 1043),
+    ("ViewModelPropertySymbolListIndex", 564),
+];
+
+pub fn compile_view_models(roots: &[RmlNode], file: &mut RivFile, ctx: &mut Ctx) {
+    let mut view_model_id = 0u64;
+    for node in roots {
+        if node.name != "ViewModel" {
+            continue;
+        }
+        let mut view_model = RivObject::new(435);
+        if let Some(name) = node.attrs.get("name") {
+            view_model.set(
+                PROP_VIEW_MODEL_NAME,
+                FieldKind::Bytes,
+                PropertyValue::Bytes(name.clone().into_bytes()),
+            );
+            if ctx.view_models.contains_key(name) {
+                missing_name(node, ctx, format!("view model name {name} is already used"));
+            } else {
+                ctx.view_models.insert(name.clone(), view_model_id);
+            }
+        }
+        if let Some(kind) = node.attrs.get("viewModelType") {
+            let value = match kind.as_str() {
+                "global" => 1,
+                "normal" | "none" => 0,
+                other => other.parse().unwrap_or(0),
+            };
+            view_model.set(981, FieldKind::Uint, PropertyValue::Uint(value));
+        }
+        file.objects.push(view_model);
+        let mut property_id = 0u64;
+        for child in &node.children {
+            let Some((_, type_key)) = VIEW_MODEL_PROPERTIES.iter().find(|(name, _)| *name == child.name) else {
+                ctx.diagnostics.push(Diagnostic::error(
+                    "rml.layout",
+                    child.file.clone(),
+                    child.line,
+                    child.column,
+                    format!("{} is not a view model property", child.name),
+                ));
+                continue;
+            };
+            let mut property = RivObject::new(*type_key);
+            if let Some(name) = child.attrs.get("name") {
+                property.set(
+                    PROP_VIEW_MODEL_NAME,
+                    FieldKind::Bytes,
+                    PropertyValue::Bytes(name.clone().into_bytes()),
+                );
+                if child.name == "ViewModelPropertyList" {
+                    if ctx.list_properties.contains_key(name) {
+                        missing_name(child, ctx, format!("list property name {name} is already used"));
+                    } else {
+                        ctx.list_properties.insert(name.clone(), property_id);
+                    }
+                }
+            } else if child.name == "ViewModelPropertyList" {
+                missing_name(child, ctx, "ViewModelPropertyList needs a name");
+            }
+            file.objects.push(property);
+            property_id += 1;
+        }
+        view_model_id += 1;
+    }
+}
 
 pub fn compile_child(
     node: &RmlNode,
@@ -51,11 +133,13 @@ pub fn compile_child(
         "LayoutParticipant" => compile_participant(node, parent_id, next_index, file, ctx),
         "NestedArtboardLayout" => compile_nested_layout(node, parent_id, next_index, file, ctx, false),
         "NestedArtboardLeaf" => compile_nested_layout(node, parent_id, next_index, file, ctx, true),
-        "ArtboardComponentList" => compile_named_container(node, TYPE_ARTBOARD_COMPONENT_LIST, parent_id, next_index, file, ctx, true),
-        "ArtboardComponentListOverride" => compile_named_container(node, TYPE_ARTBOARD_COMPONENT_LIST_OVERRIDE, parent_id, next_index, file, ctx, false),
+        "ArtboardComponentList" => compile_artboard_list(node, parent_id, next_index, file, ctx),
+        "ArtboardComponentListOverride" => compile_list_override(node, parent_id, next_index, file, ctx),
         "ArtboardListMapRule" => compile_map_rule(node, parent_id, next_index, file, ctx),
-        "ForegroundLayoutDrawable" => compile_named_container(node, TYPE_FOREGROUND_LAYOUT_DRAWABLE, parent_id, next_index, file, ctx, true),
-        "ListPath" => compile_named_container(node, TYPE_LIST_PATH, parent_id, next_index, file, ctx, false),
+        "ForegroundLayoutDrawable" => {
+            compile_named_container(node, TYPE_FOREGROUND_LAYOUT_DRAWABLE, parent_id, next_index, file, ctx, true);
+        }
+        "ListPath" => compile_list_path(node, parent_id, next_index, file, ctx),
         "ScrollConstraint" => compile_scroll_constraint(node, parent_id, next_index, file, ctx),
         "ScrollBarConstraint" => compile_scroll_bar(node, parent_id, next_index, file, ctx),
         "ScrollPhysics" => compile_physics(node, TYPE_SCROLL_PHYSICS, parent_id, next_index, file, ctx),
@@ -230,6 +314,12 @@ fn compile_node_style(
     if node.attrs.contains_key("height") {
         style.set(1067, FieldKind::Float, PropertyValue::Float(parse_f32(node, "height", 0.0, ctx.diagnostics)));
     }
+    if node.attrs.contains_key("fractionalWidth") {
+        style.set(1057, FieldKind::Float, PropertyValue::Float(parse_f32(node, "fractionalWidth", 1.0, ctx.diagnostics)));
+    }
+    if node.attrs.contains_key("fractionalHeight") {
+        style.set(1058, FieldKind::Float, PropertyValue::Float(parse_f32(node, "fractionalHeight", 1.0, ctx.diagnostics)));
+    }
     remember(&mut style, node, index, ctx);
     file.objects.push(style);
     for child in &node.children {
@@ -263,6 +353,12 @@ fn compile_participant(
     }
     if node.attrs.contains_key("height") {
         participant.set(1067, FieldKind::Float, PropertyValue::Float(parse_f32(node, "height", 0.0, ctx.diagnostics)));
+    }
+    if node.attrs.contains_key("fractionalWidth") {
+        participant.set(1057, FieldKind::Float, PropertyValue::Float(parse_f32(node, "fractionalWidth", 1.0, ctx.diagnostics)));
+    }
+    if node.attrs.contains_key("fractionalHeight") {
+        participant.set(1058, FieldKind::Float, PropertyValue::Float(parse_f32(node, "fractionalHeight", 1.0, ctx.diagnostics)));
     }
     remember(&mut participant, node, index, ctx);
     file.objects.push(participant);
@@ -353,7 +449,7 @@ fn compile_named_container(
     file: &mut RivFile,
     ctx: &mut Ctx,
     positional: bool,
-) {
+) -> usize {
     let index = *next_index;
     *next_index += 1;
     let mut object = RivObject::new(type_key);
@@ -364,7 +460,100 @@ fn compile_named_container(
         object.set(PROP_Y, FieldKind::Float, PropertyValue::Float(parse_f32(node, "y", 0.0, ctx.diagnostics)));
     }
     remember(&mut object, node, index, ctx);
+    let object_index = file.objects.len();
     file.objects.push(object);
+    for child in &node.children {
+        compile_any_child(child, index, next_index, file, ctx);
+    }
+    object_index
+}
+
+fn compile_artboard_list(
+    node: &RmlNode,
+    parent_id: u64,
+    next_index: &mut u64,
+    file: &mut RivFile,
+    ctx: &mut Ctx,
+) {
+    let object_index = compile_named_container(
+        node,
+        TYPE_ARTBOARD_COMPONENT_LIST,
+        parent_id,
+        next_index,
+        file,
+        ctx,
+        true,
+    );
+    resolve_list_source(node, object_index, 800, ctx);
+}
+
+fn compile_list_path(
+    node: &RmlNode,
+    parent_id: u64,
+    next_index: &mut u64,
+    file: &mut RivFile,
+    ctx: &mut Ctx,
+) {
+    let object_index = compile_named_container(
+        node,
+        TYPE_LIST_PATH,
+        parent_id,
+        next_index,
+        file,
+        ctx,
+        false,
+    );
+    resolve_list_source(node, object_index, 874, ctx);
+}
+
+fn compile_list_override(
+    node: &RmlNode,
+    parent_id: u64,
+    next_index: &mut u64,
+    file: &mut RivFile,
+    ctx: &mut Ctx,
+) {
+    let index = *next_index;
+    *next_index += 1;
+    let mut object = RivObject::new(TYPE_ARTBOARD_COMPONENT_LIST_OVERRIDE);
+    set_name(&mut object, node);
+    object.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+    if node.attrs.contains_key("instanceWidth") {
+        object.set(859, FieldKind::Float, PropertyValue::Float(parse_f32(node, "instanceWidth", -1.0, ctx.diagnostics)));
+        write_named_unit(&mut object, node, "instanceWidthUnits", 856, ctx);
+    } else if node.attrs.contains_key("instanceWidthUnits") {
+        write_named_unit(&mut object, node, "instanceWidthUnits", 856, ctx);
+    }
+    if node.attrs.contains_key("instanceHeight") {
+        object.set(860, FieldKind::Float, PropertyValue::Float(parse_f32(node, "instanceHeight", -1.0, ctx.diagnostics)));
+        write_named_unit(&mut object, node, "instanceHeightUnits", 861, ctx);
+    } else if node.attrs.contains_key("instanceHeightUnits") {
+        write_named_unit(&mut object, node, "instanceHeightUnits", 861, ctx);
+    }
+    if let Some(scale) = node.attrs.get("instanceWidthScaleType") {
+        match scale_type(scale) {
+            Some(value) => object.set(862, FieldKind::Uint, PropertyValue::Uint(value)),
+            None => unknown_name(node, ctx, format!("unknown instanceWidthScaleType {scale}")),
+        }
+    }
+    if let Some(scale) = node.attrs.get("instanceHeightScaleType") {
+        match scale_type(scale) {
+            Some(value) => object.set(863, FieldKind::Uint, PropertyValue::Uint(value)),
+            None => unknown_name(node, ctx, format!("unknown instanceHeightScaleType {scale}")),
+        }
+    }
+    remember(&mut object, node, index, ctx);
+    let object_index = file.objects.len();
+    file.objects.push(object);
+    match node.attrs.get("artboard") {
+        Some(name) => ctx.pending.push(Pending::Artboard {
+            object: object_index,
+            key: 858,
+            name: name.clone(),
+            node: node.clone(),
+        }),
+        None => missing_name(node, ctx, "ArtboardComponentListOverride needs an artboard name"),
+    }
     for child in &node.children {
         compile_any_child(child, index, next_index, file, ctx);
     }
@@ -385,16 +574,36 @@ fn compile_map_rule(
     remember(&mut rule, node, index, ctx);
     let object_index = file.objects.len();
     file.objects.push(rule);
-    if let Some(name) = node.attrs.get("artboard") {
-        ctx.pending.push(Pending::Artboard {
+    match node.attrs.get("artboard") {
+        Some(name) => ctx.pending.push(Pending::Artboard {
             object: object_index,
-            key: 197,
+            key: 934,
             name: name.clone(),
             node: node.clone(),
-        });
+        }),
+        None => missing_name(node, ctx, "ArtboardListMapRule needs an artboard name"),
+    }
+    match node.attrs.get("viewModel") {
+        Some(name) => match ctx.view_models.get(name).copied() {
+            Some(id) => set_uint(file, object_index, 935, id),
+            None => missing_name(node, ctx, format!("no view model named {name}")),
+        },
+        None => missing_name(node, ctx, "ArtboardListMapRule needs a viewModel name"),
     }
     for child in &node.children {
         compile_any_child(child, index, next_index, file, ctx);
+    }
+}
+
+fn resolve_list_source(node: &RmlNode, object_index: usize, key: u16, ctx: &mut Ctx) {
+    match node.attrs.get("listSource") {
+        Some(name) => ctx.pending.push(Pending::ListSource {
+            object: object_index,
+            key,
+            name: name.clone(),
+            node: node.clone(),
+        }),
+        None => missing_name(node, ctx, format!("{} needs a listSource name", node.name)),
     }
 }
 
@@ -553,6 +762,22 @@ fn compile_grid_track(
         };
         track.set(1061, FieldKind::Uint, PropertyValue::Uint(value));
     }
+    if let Some(track_type) = node.attrs.get("trackType") {
+        match grid_track_size(track_type, false) {
+            Some(value) => track.set(1062, FieldKind::Uint, PropertyValue::Uint(value)),
+            None => unknown_name(node, ctx, format!("unknown trackType {track_type}")),
+        }
+    } else if node.attrs.contains_key("trackValue") {
+        track.set(1062, FieldKind::Uint, PropertyValue::Uint(1));
+    }
+    if let Some(track_type) = node.attrs.get("trackMaxType") {
+        match grid_track_size(track_type, true) {
+            Some(value) => track.set(1064, FieldKind::Uint, PropertyValue::Uint(value)),
+            None => unknown_name(node, ctx, format!("unknown trackMaxType {track_type}")),
+        }
+    } else if node.attrs.contains_key("trackMaxValue") {
+        track.set(1064, FieldKind::Uint, PropertyValue::Uint(2));
+    }
     remember(&mut track, node, index, ctx);
     file.objects.push(track);
 }
@@ -569,6 +794,10 @@ fn compile_grid_item(
     let mut item = RivObject::new(TYPE_GRID_ITEM_PLACEMENT);
     set_name(&mut item, node);
     item.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+    set_optional_signed(&mut item, node, "gridColumn", 1047, ctx);
+    set_optional_signed(&mut item, node, "gridRow", 1048, ctx);
+    set_optional_uint_attr(&mut item, node, "gridColumnSpan", 1049, ctx);
+    set_optional_uint_attr(&mut item, node, "gridRowSpan", 1050, ctx);
     remember(&mut item, node, index, ctx);
     file.objects.push(item);
 }
@@ -659,26 +888,30 @@ fn apply_style_attrs(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {
         };
         object.set(597, FieldKind::Uint, PropertyValue::Uint(value));
     }
+    for (attr, key, unit_attr, unit_key) in [
+        ("paddingLeft", 512u16, "paddingLeftUnits", 617u16),
+        ("paddingRight", 513, "paddingRightUnits", 618),
+        ("paddingTop", 514, "paddingTopUnits", 619),
+        ("paddingBottom", 515, "paddingBottomUnits", 620),
+        ("marginLeft", 508, "marginLeftUnits", 613),
+        ("marginRight", 509, "marginRightUnits", 614),
+        ("marginTop", 510, "marginTopUnits", 615),
+        ("marginBottom", 511, "marginBottomUnits", 616),
+        ("gapHorizontal", 498, "gapHorizontalUnits", 625),
+        ("gapVertical", 499, "gapVerticalUnits", 626),
+        ("borderLeft", 504, "borderLeftUnits", 609),
+        ("borderRight", 505, "borderRightUnits", 610),
+        ("borderTop", 506, "borderTopUnits", 611),
+        ("borderBottom", 507, "borderBottomUnits", 612),
+        ("positionLeft", 516, "positionLeftUnits", 621),
+        ("positionRight", 517, "positionRightUnits", 622),
+        ("positionTop", 518, "positionTopUnits", 623),
+        ("positionBottom", 519, "positionBottomUnits", 624),
+    ] {
+        set_length_with_units(object, node, attr, key, unit_attr, unit_key, None, ctx);
+    }
     for (attr, key) in [
-        ("paddingLeft", 512u16),
-        ("paddingRight", 513),
-        ("paddingTop", 514),
-        ("paddingBottom", 515),
-        ("marginLeft", 508),
-        ("marginRight", 509),
-        ("marginTop", 510),
-        ("marginBottom", 511),
-        ("gapHorizontal", 498),
-        ("gapVertical", 499),
-        ("borderLeft", 504),
-        ("borderRight", 505),
-        ("borderTop", 506),
-        ("borderBottom", 507),
-        ("positionLeft", 516),
-        ("positionRight", 517),
-        ("positionTop", 518),
-        ("positionBottom", 519),
-        ("cornerRadiusTL", 640),
+        ("cornerRadiusTL", 640u16),
         ("cornerRadiusTR", 641),
         ("cornerRadiusBL", 642),
         ("cornerRadiusBR", 643),
@@ -688,8 +921,33 @@ fn apply_style_attrs(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {
     }
     if let Some(padding) = node.attrs.get("padding") {
         if let Ok(value) = padding.parse::<f32>() {
-            for key in [512u16, 513, 514, 515] {
+            for (key, unit_attr, unit_key) in [
+                (512u16, "paddingLeftUnits", 617u16),
+                (513, "paddingRightUnits", 618),
+                (514, "paddingTopUnits", 619),
+                (515, "paddingBottomUnits", 620),
+            ] {
                 object.set(key, FieldKind::Float, PropertyValue::Float(value));
+                write_length_unit(object, node, unit_attr, unit_key, Some("paddingUnits"), ctx);
+            }
+        } else {
+            ctx.diagnostics.push(Diagnostic::error(
+                "rml.number",
+                node.file.clone(),
+                node.line,
+                node.column,
+                format!("padding {padding} is not a number"),
+            ));
+        }
+    } else {
+        for (unit_attr, unit_key) in [
+            ("paddingLeftUnits", 617u16),
+            ("paddingRightUnits", 618),
+            ("paddingTopUnits", 619),
+            ("paddingBottomUnits", 620),
+        ] {
+            if node.attrs.contains_key(unit_attr) || node.attrs.contains_key("paddingUnits") {
+                write_length_unit(object, node, unit_attr, unit_key, Some("paddingUnits"), ctx);
             }
         }
     }
@@ -697,6 +955,23 @@ fn apply_style_attrs(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {
         if let Ok(value) = gap.parse::<f32>() {
             object.set(498, FieldKind::Float, PropertyValue::Float(value));
             object.set(499, FieldKind::Float, PropertyValue::Float(value));
+            write_length_unit(object, node, "gapHorizontalUnits", 625, Some("gapUnits"), ctx);
+            write_length_unit(object, node, "gapVerticalUnits", 626, Some("gapUnits"), ctx);
+        } else {
+            ctx.diagnostics.push(Diagnostic::error(
+                "rml.number",
+                node.file.clone(),
+                node.line,
+                node.column,
+                format!("gap {gap} is not a number"),
+            ));
+        }
+    } else {
+        if node.attrs.contains_key("gapHorizontalUnits") || node.attrs.contains_key("gapUnits") {
+            write_length_unit(object, node, "gapHorizontalUnits", 625, Some("gapUnits"), ctx);
+        }
+        if node.attrs.contains_key("gapVerticalUnits") || node.attrs.contains_key("gapUnits") {
+            write_length_unit(object, node, "gapVerticalUnits", 626, Some("gapUnits"), ctx);
         }
     }
     if let Some(radius) = node.attrs.get("cornerRadius") {
@@ -708,22 +983,28 @@ fn apply_style_attrs(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {
     }
     if let Some(style) = node.attrs.get("animationStyle") {
         let value = match style.as_str() {
-            "none" => 0,
-            "inherit" => 1,
-            "custom" => 2,
-            other => other.parse().unwrap_or(0),
+            "none" => Some(0),
+            "inherit" => Some(1),
+            "custom" => Some(2),
+            other => other.parse().ok(),
         };
-        object.set(589, FieldKind::Uint, PropertyValue::Uint(value));
+        match value {
+            Some(value) => object.set(589, FieldKind::Uint, PropertyValue::Uint(value)),
+            None => unknown_name(node, ctx, format!("unknown animationStyle {style}")),
+        }
     }
     if let Some(interpolation) = node.attrs.get("interpolation") {
         let value = match interpolation.as_str() {
-            "hold" => 0,
-            "linear" => 1,
-            "cubic" => 2,
-            "elastic" => 3,
-            other => other.parse().unwrap_or(1),
+            "hold" => Some(0),
+            "linear" => Some(1),
+            "cubic" => Some(2),
+            "elastic" => Some(3),
+            other => other.parse().ok(),
         };
-        object.set(590, FieldKind::Uint, PropertyValue::Uint(value));
+        match value {
+            Some(value) => object.set(590, FieldKind::Uint, PropertyValue::Uint(value)),
+            None => unknown_name(node, ctx, format!("unknown interpolation {interpolation}")),
+        }
     }
 }
 
@@ -743,10 +1024,10 @@ fn apply_sizing_attrs(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {
     if let Some(hug) = node.attrs.get("hugUnbounded") {
         object.set(451, FieldKind::Bool, PropertyValue::Bool(parse_bool(hug)));
     }
-    set_optional_float(object, node, "minWidth", 502, ctx);
-    set_optional_float(object, node, "maxWidth", 500, ctx);
-    set_optional_float(object, node, "minHeight", 503, ctx);
-    set_optional_float(object, node, "maxHeight", 501, ctx);
+    set_length_with_units(object, node, "minWidth", 502, "minWidthUnits", 627, None, ctx);
+    set_length_with_units(object, node, "maxWidth", 500, "maxWidthUnits", 629, None, ctx);
+    set_length_with_units(object, node, "minHeight", 503, "minHeightUnits", 628, None, ctx);
+    set_length_with_units(object, node, "maxHeight", 501, "maxHeightUnits", 630, None, ctx);
 }
 
 fn child_style_index(file: &RivFile, parent_id: u64) -> Option<u64> {
@@ -837,6 +1118,121 @@ fn set_optional_float(object: &mut RivObject, node: &RmlNode, attr: &str, key: u
     if node.attrs.contains_key(attr) {
         object.set(key, FieldKind::Float, PropertyValue::Float(parse_f32(node, attr, 0.0, ctx.diagnostics)));
     }
+}
+
+fn set_length_with_units(
+    object: &mut RivObject,
+    node: &RmlNode,
+    attr: &str,
+    key: u16,
+    unit_attr: &str,
+    unit_key: u16,
+    group_unit: Option<&str>,
+    ctx: &mut Ctx,
+) {
+    if node.attrs.contains_key(attr) {
+        object.set(key, FieldKind::Float, PropertyValue::Float(parse_f32(node, attr, 0.0, ctx.diagnostics)));
+        write_length_unit(object, node, unit_attr, unit_key, group_unit, ctx);
+    } else if node.attrs.contains_key(unit_attr) || group_unit.is_some_and(|name| node.attrs.contains_key(name)) {
+        write_length_unit(object, node, unit_attr, unit_key, group_unit, ctx);
+    }
+}
+
+fn write_length_unit(
+    object: &mut RivObject,
+    node: &RmlNode,
+    unit_attr: &str,
+    unit_key: u16,
+    group_unit: Option<&str>,
+    ctx: &mut Ctx,
+) {
+    let named = node
+        .attrs
+        .get(unit_attr)
+        .or_else(|| group_unit.and_then(|name| node.attrs.get(name)));
+    let units = match named {
+        Some(value) => match unit_value(value) {
+            Some(units) => units,
+            None => {
+                unknown_name(node, ctx, format!("unknown unit {value}"));
+                1
+            }
+        },
+        None => 1,
+    };
+    object.set(unit_key, FieldKind::Uint, PropertyValue::Uint(units));
+}
+
+fn write_named_unit(object: &mut RivObject, node: &RmlNode, unit_attr: &str, unit_key: u16, ctx: &mut Ctx) {
+    write_length_unit(object, node, unit_attr, unit_key, None, ctx);
+}
+
+fn set_optional_signed(object: &mut RivObject, node: &RmlNode, attr: &str, key: u16, ctx: &mut Ctx) {
+    let Some(raw) = node.attrs.get(attr) else {
+        return;
+    };
+    match raw.parse::<i16>() {
+        Ok(value) => object.set(key, FieldKind::Uint, PropertyValue::Uint(zigzag(i32::from(value)))),
+        Err(_) => ctx.diagnostics.push(Diagnostic::error(
+            "rml.number",
+            node.file.clone(),
+            node.line,
+            node.column,
+            format!("{attr} {raw} is not a signed cell index"),
+        )),
+    }
+}
+
+fn set_optional_uint_attr(object: &mut RivObject, node: &RmlNode, attr: &str, key: u16, ctx: &mut Ctx) {
+    let Some(raw) = node.attrs.get(attr) else {
+        return;
+    };
+    match raw.parse::<u16>() {
+        Ok(value) => object.set(key, FieldKind::Uint, PropertyValue::Uint(u64::from(value))),
+        Err(_) => ctx.diagnostics.push(Diagnostic::error(
+            "rml.number",
+            node.file.clone(),
+            node.line,
+            node.column,
+            format!("{attr} {raw} is not a span"),
+        )),
+    }
+}
+
+fn zigzag(value: i32) -> u64 {
+    u64::from(((value as u32) << 1) ^ ((value >> 31) as u32))
+}
+
+fn grid_track_size(value: &str, max: bool) -> Option<u64> {
+    let base = match value {
+        "auto" => 0,
+        "points" | "point" => 1,
+        "percent" => 2,
+        "fr" => 3,
+        "none" if max => return Some(0),
+        other => other.parse().ok()?,
+    };
+    Some(if max { base + 1 } else { base })
+}
+
+fn missing_name(node: &RmlNode, ctx: &mut Ctx, message: impl Into<String>) {
+    ctx.diagnostics.push(Diagnostic::error(
+        "rml.ref",
+        node.file.clone(),
+        node.line,
+        node.column,
+        message,
+    ));
+}
+
+fn unknown_name(node: &RmlNode, ctx: &mut Ctx, message: impl Into<String>) {
+    ctx.diagnostics.push(Diagnostic::error(
+        "rml.layout",
+        node.file.clone(),
+        node.line,
+        node.column,
+        message,
+    ));
 }
 
 fn set_uint(file: &mut RivFile, object: usize, key: u16, value: u64) {
@@ -938,6 +1334,56 @@ pub fn property_key(name: &str) -> Option<u16> {
         "scrollPercentY" => 762,
         "instanceWidth" => 663,
         "instanceHeight" => 664,
+        "marginLeft" => 508,
+        "marginRight" => 509,
+        "marginTop" => 510,
+        "marginBottom" => 511,
+        "borderLeft" => 504,
+        "borderRight" => 505,
+        "borderTop" => 506,
+        "borderBottom" => 507,
+        "positionLeft" => 516,
+        "positionRight" => 517,
+        "positionTop" => 518,
+        "positionBottom" => 519,
+        "cornerRadiusTL" => 640,
+        "cornerRadiusTR" => 641,
+        "cornerRadiusBL" => 642,
+        "cornerRadiusBR" => 643,
+        "animationStyle" => 589,
+        "interpolation" => 590,
+        "interpolationTime" => 592,
+        "widthUnits" => 607,
+        "heightUnits" => 608,
+        "minWidth" => 502,
+        "maxWidth" => 500,
+        "minHeight" => 503,
+        "maxHeight" => 501,
+        "hugUnbounded" => 451,
+        "paddingLeftUnits" => 617,
+        "paddingRightUnits" => 618,
+        "paddingTopUnits" => 619,
+        "paddingBottomUnits" => 620,
+        "marginLeftUnits" => 613,
+        "marginRightUnits" => 614,
+        "marginTopUnits" => 615,
+        "marginBottomUnits" => 616,
+        "borderLeftUnits" => 609,
+        "borderRightUnits" => 610,
+        "borderTopUnits" => 611,
+        "borderBottomUnits" => 612,
+        "positionLeftUnits" => 621,
+        "positionRightUnits" => 622,
+        "positionTopUnits" => 623,
+        "positionBottomUnits" => 624,
+        "gapHorizontalUnits" => 625,
+        "gapVerticalUnits" => 626,
+        "minWidthUnits" => 627,
+        "minHeightUnits" => 628,
+        "maxWidthUnits" => 629,
+        "maxHeightUnits" => 630,
+        "instanceWidthScaleType" => 667,
+        "instanceHeightScaleType" => 668,
         _ => return None,
     })
 }

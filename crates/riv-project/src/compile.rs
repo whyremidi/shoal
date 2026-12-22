@@ -83,6 +83,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) object_ids: BTreeMap<String, u64>,
     assets: BTreeMap<String, AssetSlot>,
     pub(crate) artboards: BTreeMap<String, u64>,
+    pub(crate) view_models: BTreeMap<String, u64>,
+    pub(crate) list_properties: BTreeMap<String, u64>,
     pub(crate) pending: Vec<Pending>,
     pub(crate) artboard: String,
     pub(crate) animations: Vec<String>,
@@ -104,6 +106,7 @@ pub(crate) enum Pending {
     State { object: usize, key: u16, name: String, layer: String, artboard: String, node: RmlNode },
     NestedAnimation { object: usize, key: u16, name: String, artboard: String, node: RmlNode },
     NestedMachine { object: usize, key: u16, name: String, artboard: String, node: RmlNode },
+    ListSource { object: usize, key: u16, name: String, node: RmlNode },
 }
 
 pub fn compile_project(project: &Path) -> CompiledProject {
@@ -188,6 +191,8 @@ pub fn compile_project(project: &Path) -> CompiledProject {
         object_ids: BTreeMap::new(),
         assets: BTreeMap::new(),
         artboards: BTreeMap::new(),
+        view_models: BTreeMap::new(),
+        list_properties: BTreeMap::new(),
         pending: Vec::new(),
         artboard: String::new(),
         animations: Vec::new(),
@@ -199,6 +204,7 @@ pub fn compile_project(project: &Path) -> CompiledProject {
         nested_artboard: String::new(),
     };
     collect_assets(&scene.roots, &mut ctx, &mut file);
+    crate::layout::compile_view_models(&scene.roots, &mut file, &mut ctx);
     for (index, artboard) in artboards.iter().enumerate() {
         let name = artboard
             .attrs
@@ -1396,6 +1402,13 @@ fn resolve_pending(file: &mut RivFile, ctx: &mut Ctx) {
                     ctx.diagnostics.push(Diagnostic::error("rml.asset", node.file, node.line, node.column, format!("asset {name} was not embedded")));
                 }
             }
+            Pending::ListSource { object, key, name, node } => {
+                if let Some(id) = ctx.list_properties.get(&name).copied() {
+                    set_uint(file, object, key, id);
+                } else {
+                    ctx.diagnostics.push(Diagnostic::error("rml.ref", node.file, node.line, node.column, format!("no list property named {name}")));
+                }
+            }
             Pending::Artboard { object, key, name, node } => {
                 if let Some(id) = ctx.artboards.get(&name).copied() {
                     set_uint(file, object, key, id);
@@ -1473,8 +1486,8 @@ pub(crate) fn set_uint(file: &mut RivFile, object: usize, key: u16, value: u64) 
     }
 }
 
-pub(crate) fn property_key(name: &str) -> u16 {
-    match name {
+pub(crate) fn property_key(name: &str) -> Option<u16> {
+    Some(match name {
         "x" => 13,
         "y" => 14,
         "rotation" => 15,
@@ -1486,8 +1499,8 @@ pub(crate) fn property_key(name: &str) -> u16 {
         "length" => 89,
         "drawableFlags" => 129,
         "drawTargetId" | "drawOrder" => 121,
-        other => crate::layout::property_key(other).unwrap_or_else(|| other.parse().unwrap_or(13)),
-    }
+        other => crate::layout::property_key(other).or_else(|| other.parse().ok())?,
+    })
 }
 
 fn apply_paint_attrs(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {

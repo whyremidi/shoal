@@ -108,7 +108,17 @@ pub fn compile_animation(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
                 continue;
             }
             let mut keyed_property = RivObject::new(TYPE_KEYED_PROPERTY);
-            let key = property_key(property.attrs.get("property").map(String::as_str).unwrap_or("x"));
+            let property_name = property.attrs.get("property").map(String::as_str).unwrap_or("x");
+            let Some(key) = property_key(property_name) else {
+                ctx.diagnostics.push(Diagnostic::error(
+                    "rml.property",
+                    property.file.clone(),
+                    property.line,
+                    property.column,
+                    format!("unknown property {property_name}"),
+                ));
+                continue;
+            };
             keyed_property.set(53, FieldKind::Uint, PropertyValue::Uint(key as u64));
             file.objects.push(keyed_property);
             for frame in &property.children {

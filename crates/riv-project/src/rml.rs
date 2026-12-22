@@ -146,6 +146,21 @@ const KNOWN_TYPES: &[&str] = &[
     "GridTrack",
     "GridItemPlacement",
     "KeyFrameUint",
+    "ViewModel",
+    "ViewModelPropertyNumber",
+    "ViewModelPropertyString",
+    "ViewModelPropertyBoolean",
+    "ViewModelPropertyColor",
+    "ViewModelPropertyTrigger",
+    "ViewModelPropertyEnum",
+    "ViewModelPropertyEnumCustom",
+    "ViewModelPropertyList",
+    "ViewModelPropertyViewModel",
+    "ViewModelPropertyArtboard",
+    "ViewModelPropertyAssetImage",
+    "ViewModelPropertyAssetFont",
+    "ViewModelPropertyAssetBlob",
+    "ViewModelPropertySymbolListIndex",
 ];
 
 pub fn authored_type(name: &str) -> bool {
@@ -398,26 +413,46 @@ fn known_attr(ty: &str, key: &str) -> bool {
                     | "direction"
                     | "layoutAlignment"
                     | "padding"
+                    | "paddingUnits"
                     | "paddingLeft"
                     | "paddingRight"
                     | "paddingTop"
                     | "paddingBottom"
+                    | "paddingLeftUnits"
+                    | "paddingRightUnits"
+                    | "paddingTopUnits"
+                    | "paddingBottomUnits"
                     | "marginLeft"
                     | "marginRight"
                     | "marginTop"
                     | "marginBottom"
+                    | "marginLeftUnits"
+                    | "marginRightUnits"
+                    | "marginTopUnits"
+                    | "marginBottomUnits"
                     | "gap"
+                    | "gapUnits"
                     | "gapHorizontal"
                     | "gapVertical"
+                    | "gapHorizontalUnits"
+                    | "gapVerticalUnits"
                     | "borderLeft"
                     | "borderRight"
                     | "borderTop"
                     | "borderBottom"
+                    | "borderLeftUnits"
+                    | "borderRightUnits"
+                    | "borderTopUnits"
+                    | "borderBottomUnits"
                     | "positionType"
                     | "positionLeft"
                     | "positionRight"
                     | "positionTop"
                     | "positionBottom"
+                    | "positionLeftUnits"
+                    | "positionRightUnits"
+                    | "positionTopUnits"
+                    | "positionBottomUnits"
                     | "cornerRadius"
                     | "cornerRadiusTL"
                     | "cornerRadiusTR"
@@ -435,6 +470,10 @@ fn known_attr(ty: &str, key: &str) -> bool {
                     | "maxWidth"
                     | "minHeight"
                     | "maxHeight"
+                    | "minWidthUnits"
+                    | "maxWidthUnits"
+                    | "minHeightUnits"
+                    | "maxHeightUnits"
                     | "hugUnbounded"
             )
             | (
@@ -447,6 +486,10 @@ fn known_attr(ty: &str, key: &str) -> bool {
                     | "maxWidth"
                     | "minHeight"
                     | "maxHeight"
+                    | "minWidthUnits"
+                    | "maxWidthUnits"
+                    | "minHeightUnits"
+                    | "maxHeightUnits"
                     | "hugUnbounded"
                     | "width"
                     | "height"
@@ -471,8 +514,20 @@ fn known_attr(ty: &str, key: &str) -> bool {
                     | "alignmentY"
             )
             | ("ArtboardComponentList" | "ListPath", "listSource" | "x" | "y")
-            | ("ArtboardComponentListOverride" | "ArtboardListMapRule", "artboard" | "viewModel")
+            | (
+                "ArtboardComponentListOverride",
+                "artboard"
+                    | "viewModel"
+                    | "instanceWidth"
+                    | "instanceHeight"
+                    | "instanceWidthUnits"
+                    | "instanceHeightUnits"
+                    | "instanceWidthScaleType"
+                    | "instanceHeightScaleType"
+            )
+            | ("ArtboardListMapRule", "artboard" | "viewModel")
             | ("ForegroundLayoutDrawable", "x" | "y")
+            | ("ViewModel", "viewModelType")
             | (
                 "ScrollConstraint",
                 "scrollOffsetX"
@@ -489,7 +544,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("ScrollBarConstraint", "scrollConstraint" | "autoSize")
             | ("ElasticScrollPhysics", "friction" | "speedMultiplier" | "elasticFactor")
             | ("DraggableConstraint", "direction")
-            | ("GridTrack", "collection" | "trackValue" | "trackMaxValue")
+            | ("GridTrack", "collection" | "trackValue" | "trackMaxValue" | "trackType" | "trackMaxType")
             | ("GridItemPlacement", "gridColumn" | "gridRow" | "gridColumnSpan" | "gridRowSpan")
     )
 }
