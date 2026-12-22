@@ -36,7 +36,7 @@ The generator is `scripts/build-docs-site.py`. It writes `site/` from the markdo
 
 The repository is private today. GitHub Pages for a private repository needs a plan that allows it, or the repository has to be public. Until Pages can publish, `site/` is still the site, and the workflow artifact is the built pages.
 
-The public URL, when Pages is enabled, is `https://whyremidi.github.io/open-rive-stack/`.
+The public URL, when Pages is enabled, is `https://whyremidi.github.io/shoal/`.
 
 ## Out of scope
 

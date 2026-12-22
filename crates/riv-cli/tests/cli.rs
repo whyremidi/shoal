@@ -3,12 +3,12 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_rive-stack"))
+    PathBuf::from(env!("CARGO_BIN_EXE_shoal"))
 }
 
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-cli-{label}-{}",
+        "shoal-cli-{label}-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -108,7 +108,7 @@ fn verify_error_exits_1() {
 #[test]
 fn json_failure_includes_error_message() {
     let output = Command::new(bin())
-        .args(["inspect", "/no/such/rive-stack-project", "--format=json"])
+        .args(["inspect", "/no/such/shoal-project", "--format=json"])
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
@@ -218,7 +218,7 @@ fn create_writes_manifest_scene_and_agents() {
         serde_json::from_str(String::from_utf8(output.stdout).unwrap().trim()).unwrap();
     assert_eq!(json["ok"], true);
     assert_eq!(json["command"], "create");
-    assert!(project.join("rive-stack.toml").exists());
+    assert!(project.join("shoal.toml").exists());
     assert!(project.join("scene/main.rml").exists());
     assert!(project.join("AGENTS.md").exists());
     assert!(project.join("assets").is_dir());
@@ -309,7 +309,7 @@ fn export_refuses_splash_artboard_name() {
     )
     .unwrap();
     fs::write(
-        project.join("rive-stack.toml"),
+        project.join("shoal.toml"),
         "default_artboard = \"Rive Splash\"\n",
     )
     .unwrap();

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 fn temp_project() -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-project-{}",
+        "shoal-project-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -12,7 +12,7 @@ fn temp_project() -> PathBuf {
     ));
     fs::create_dir_all(dir.join("scene")).unwrap();
     fs::write(
-        dir.join("rive-stack.toml"),
+        dir.join("shoal.toml"),
         "default_artboard = \"Main\"\n",
     )
     .unwrap();
@@ -98,9 +98,21 @@ fn schema_names_phase1_types() {
 }
 
 #[test]
+fn legacy_manifest_still_loads() {
+    let dir = temp_project();
+    fs::rename(dir.join("shoal.toml"), dir.join("rive-stack.toml")).unwrap();
+    let compiled = compile_project(&dir);
+    assert!(
+        compiled.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        compiled.diagnostics
+    );
+}
+
+#[test]
 fn missing_manifest_is_an_error() {
     let dir = temp_project();
-    fs::remove_file(dir.join("rive-stack.toml")).unwrap();
+    fs::remove_file(dir.join("shoal.toml")).unwrap();
     let compiled = compile_project(&dir);
     assert!(compiled
         .diagnostics
@@ -111,7 +123,7 @@ fn missing_manifest_is_an_error() {
 #[test]
 fn invalid_manifest_is_an_error() {
     let dir = temp_project();
-    fs::write(dir.join("rive-stack.toml"), "not a key value pair\n").unwrap();
+    fs::write(dir.join("shoal.toml"), "not a key value pair\n").unwrap();
     let compiled = compile_project(&dir);
     assert!(compiled
         .diagnostics

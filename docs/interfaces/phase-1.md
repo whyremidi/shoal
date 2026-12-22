@@ -20,7 +20,7 @@ Exit codes: 0 success, 1 compile or verify error, 2 usage error, 3 test failure.
 
 ## Project layout
 
-`rive-stack.toml`, `AGENTS.md`, `scene/`, `assets/`. Import also writes `preserved/source.riv`.
+`shoal.toml`, `AGENTS.md`, `scene/`, `assets/`. Import also writes `preserved/source.riv`.
 
 ## Player host
 

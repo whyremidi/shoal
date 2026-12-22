@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 #[derive(Parser)]
-#[command(name = "rive-stack", about = "Unofficial tools for .riv files current Rive runtimes can play")]
+#[command(name = "shoal", about = "Shoal tools for .riv files current Rive runtimes can play")]
 struct Cli {
     #[arg(long, global = true, default_value = "text")]
     format: String,

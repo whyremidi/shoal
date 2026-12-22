@@ -3,12 +3,12 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_rive-stack"))
+    PathBuf::from(env!("CARGO_BIN_EXE_shoal"))
 }
 
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-phase2-{label}-{}",
+        "shoal-phase2-{label}-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

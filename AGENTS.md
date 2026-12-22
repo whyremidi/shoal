@@ -1,17 +1,17 @@
 # Agent notes
 
-This repository is the unofficial Open Rive stack. It is not official Rive.
+This repository is Shoal. It authors and plays `.riv` files. It is not official Rive.
 
 ## Loop
 
-1. Edit a text project: `rive-stack.toml`, `scene/*.rml`, and `assets/`.
-2. `rive-stack verify <project> --format=json`
-3. `rive-stack inspect <project> --format=json`
-4. `rive-stack export <project> --output out.riv`
-5. `rive-stack screenshot <project> --output out.png`
-6. For motion, `rive-stack sheet <project> --output sheet.png --animation <name>`
-7. For a pointer, `rive-stack drive <project> --script drive.txt --output frame.png --format=json` and read `result.hit` and `result.hitName`.
-8. `rive-stack schema Ellipse --format=json` lists a Phase 2 type.
+1. Edit a text project: `shoal.toml`, `scene/*.rml`, and `assets/`.
+2. `shoal verify <project> --format=json`
+3. `shoal inspect <project> --format=json`
+4. `shoal export <project> --output out.riv`
+5. `shoal screenshot <project> --output out.png`
+6. For motion, `shoal sheet <project> --output sheet.png --animation <name>`
+7. For a pointer, `shoal drive <project> --script drive.txt --output frame.png --format=json` and read `result.hit` and `result.hitName`.
+8. `shoal schema Ellipse --format=json` lists a Phase 2 type.
 
 A clean verify does not prove the frame looks right. Look at the PNG.
 

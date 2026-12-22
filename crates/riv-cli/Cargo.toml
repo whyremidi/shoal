@@ -3,7 +3,11 @@ name = "riv-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Unofficial rive-stack agent CLI"
+description = "Shoal agent CLI"
+
+[[bin]]
+name = "shoal"
+path = "src/main.rs"
 
 [[bin]]
 name = "rive-stack"

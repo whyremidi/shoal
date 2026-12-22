@@ -1,10 +1,10 @@
 # Agent notes for this unofficial project
 
-This folder is a text project for `rive-stack`. It is not official Rive.
+This folder is a text project for `shoal`. It is not official Rive.
 
 ## Layout
 
-- `rive-stack.toml` names the default artboard.
+- `shoal.toml` names the default artboard.
 - `scene/` holds RML fragments.
 - `assets/` holds local assets.
 - `preserved/source.riv` appears after `import` and keeps unknown objects.
@@ -12,11 +12,11 @@ This folder is a text project for `rive-stack`. It is not official Rive.
 ## Loop
 
 1. Edit the text project.
-2. `rive-stack verify <project> --format=json`
-3. `rive-stack inspect <project> --format=json`
-4. `rive-stack export <project> --output out.riv`
-5. `rive-stack screenshot <project> --output out.png`
-6. `rive-stack sheet <project> --output sheet.png --animation slide`
+2. `shoal verify <project> --format=json`
+3. `shoal inspect <project> --format=json`
+4. `shoal export <project> --output out.riv`
+5. `shoal screenshot <project> --output out.png`
+6. `shoal sheet <project> --output sheet.png --animation slide`
 
 A clean verify does not prove the frame looks right.
 

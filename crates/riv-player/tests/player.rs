@@ -33,14 +33,14 @@ fn generated_file_loads_in_official_runtime_when_linked() {
         return;
     }
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-play-{}",
+        "shoal-play-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos()
     ));
     fs::create_dir_all(dir.join("scene")).unwrap();
-    fs::write(dir.join("rive-stack.toml"), "default_artboard = \"Main\"\n").unwrap();
+    fs::write(dir.join("shoal.toml"), "default_artboard = \"Main\"\n").unwrap();
     fs::write(
         dir.join("scene/main.rml"),
         r#"<Rive version="1" kind="fragment">
@@ -96,14 +96,14 @@ fn generated_player_reports_artboard_and_writes_png() {
         return;
     }
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-play-meta-{}",
+        "shoal-play-meta-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos()
     ));
     fs::create_dir_all(dir.join("scene")).unwrap();
-    fs::write(dir.join("rive-stack.toml"), "default_artboard = \"Main\"\n").unwrap();
+    fs::write(dir.join("shoal.toml"), "default_artboard = \"Main\"\n").unwrap();
     fs::write(
         dir.join("scene/main.rml"),
         r#"<Rive version="1" kind="fragment">
@@ -155,14 +155,14 @@ fn invalid_bytes_fail_to_load_when_linked() {
 #[test]
 fn generated_file_has_no_signature_diagnostics() {
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-sig-{}",
+        "shoal-sig-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos()
     ));
     fs::create_dir_all(dir.join("scene")).unwrap();
-    fs::write(dir.join("rive-stack.toml"), "default_artboard = \"Main\"\n").unwrap();
+    fs::write(dir.join("shoal.toml"), "default_artboard = \"Main\"\n").unwrap();
     fs::write(
         dir.join("scene/main.rml"),
         r#"<Rive version="1" kind="fragment">

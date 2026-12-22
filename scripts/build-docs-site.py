@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 
 PAGES = [
-    ("index", "Open Rive stack", "docs/site/index.md"),
+    ("index", "Shoal", "docs/site/index.md"),
     ("tutorial", "Tutorial", "docs/site/tutorial.md"),
     ("how-to", "How to", "docs/site/how-to.md"),
     ("reference", "Reference", "docs/site/reference.md"),
@@ -86,7 +86,7 @@ def main() -> None:
     if SITE.exists():
         shutil.rmtree(SITE)
     SITE.mkdir()
-    llms = ["# Open Rive stack", "", "> Unofficial docs for authoring and playing .riv files.", ""]
+    llms = ["# Shoal", "", "> Unofficial docs for authoring and playing .riv files.", ""]
     for slug, title, source in PAGES:
         text = (ROOT / source).read_text().replace("../examples/", "examples/")
         (SITE / f"{slug}.md").write_text(text)

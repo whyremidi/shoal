@@ -3,12 +3,12 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_rive-stack"))
+    PathBuf::from(env!("CARGO_BIN_EXE_shoal"))
 }
 
 fn temp_project() -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-shot-{}",
+        "shoal-shot-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -171,7 +171,7 @@ fn screenshot_extreme_size_returns_error() {
 #[test]
 fn screenshot_missing_project_fails() {
     let dir = std::env::temp_dir().join(format!(
-        "rive-stack-shot-missing-{}",
+        "shoal-shot-missing-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

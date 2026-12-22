@@ -9,8 +9,8 @@ Sources:
 
 Locations:
 
-- `/agent/repos/open-rive-stack/.agents/skills/`
-- `/agent/repos/open-rive-stack/.cursor/skills/`
+- `/agent/repos/shoal/.agents/skills/`
+- `/agent/repos/shoal/.cursor/skills/`
 - `/home/ubuntu/.agents/skills/`
 - `/home/ubuntu/.cursor/skills/pstack/`
 

@@ -1,6 +1,6 @@
 # Examples
 
-Each picture was written by `rive-stack`.
+Each picture was written by `shoal`.
 
 ## 01-blue-square
 

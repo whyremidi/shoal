@@ -1,4 +1,4 @@
-# Open Rive stack specification
+# Shoal specification
 
 This specification is the implementation contract for an unrestricted open-source stack that authors, exports, and plays current Rive-compatible files. It follows the project plan. Command names and JSON fields below are this stack’s own contract.
 
@@ -115,7 +115,7 @@ These crate and directory names are frozen before parallel implementation starts
 
 The CLI is the product Claude and Codex use. A new project writes `AGENTS.md` that describes the text format, the commands, and the check loop. The agent does not need the editor.
 
-Binary name: `rive-stack`. Do not name the binary `rive`.
+Binary name: `shoal`. Do not name the binary `rive`.
 
 ### Commands
 
@@ -176,13 +176,13 @@ Phase 1 `drive` is not required. Phase 1 `screenshot` captures the default artbo
 
 ```
 project/
-  rive-stack.toml    # manifest: default artboard, assets, script settings
+  shoal.toml    # manifest: default artboard, assets, script settings
   AGENTS.md          # agent loop, written by create
   scene/             # RML and split scene files
   assets/            # images, fonts, audio, blobs
 ```
 
-`rive-stack.toml` is this stack’s manifest. It is not a Rive file.
+`shoal.toml` is this stack’s manifest. It is not a Rive file.
 
 ## Minimal editor
 

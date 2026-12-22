@@ -23,8 +23,20 @@ fn default_artboard() -> String {
     "Main".into()
 }
 
+pub fn manifest_path(project: &Path) -> std::path::PathBuf {
+    let current = project.join(crate::PROJECT_MANIFEST);
+    if current.exists() {
+        return current;
+    }
+    let legacy = project.join(crate::LEGACY_PROJECT_MANIFEST);
+    if legacy.exists() {
+        return legacy;
+    }
+    current
+}
+
 pub fn load_manifest(project: &Path) -> Result<Manifest, Vec<Diagnostic>> {
-    let path = project.join(crate::PROJECT_MANIFEST);
+    let path = manifest_path(project);
     let text = fs::read_to_string(&path).map_err(|err| {
         vec![Diagnostic::error(
             "manifest.missing",

@@ -21,4 +21,4 @@ Exit codes: 0 success, 1 error, 2 usage, 3 test failure.
 
 ## Project
 
-`rive-stack.toml`, `AGENTS.md`, `scene/`, `assets/`.
+`shoal.toml`, `AGENTS.md`, `scene/`, `assets/`.

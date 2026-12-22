@@ -43,7 +43,7 @@ Supported files in `assets/`: PNG, JPEG, WebP, SVG, PSD, TTF, OTF.
 ## `sheet`
 
 ```text
-rive-stack sheet <project-or-riv> --output sheet.png [--animation name] [--frames 8] [--columns 4]
+shoal sheet <project-or-riv> --output sheet.png [--animation name] [--frames 8] [--columns 4]
 ```
 
 JSON `result`: `path`, `width`, `height`, `frames`, `times`, `animation`.
@@ -53,7 +53,7 @@ The sheet is a PNG grid. Capture uses the player host, deterministic mode, and s
 ## `drive`
 
 ```text
-rive-stack drive <project-or-riv> --script drive.txt --output frame.png
+shoal drive <project-or-riv> --script drive.txt --output frame.png
 ```
 
 Script lines:
@@ -72,11 +72,11 @@ Pointer events go to the default state machine when the file has one. `hit` is t
 ## Editor and `preview`
 
 ```text
-rive-stack preview <project> [--port 4173]
-rive-stack preview <project> --set <object> <attribute> <value> --save
+shoal preview <project> [--port 4173]
+shoal preview <project> --set <object> <attribute> <value> --save
 ```
 
-The editor opens a text project or a `.riv`. It plays through `riv-player`, shows hierarchy and properties, and can change name, visibility, position, size, color, and text. `--set` writes the change back to the RML. Editor export uses the same compiler as `rive-stack export`.
+The editor opens a text project or a `.riv`. It plays through `riv-player`, shows hierarchy and properties, and can change name, visibility, position, size, color, and text. `--set` writes the change back to the RML. Editor export uses the same compiler as `shoal export`.
 
 The editor has no pen tool, graph editor, state-machine canvas, bone gizmos, or script IDE.
 

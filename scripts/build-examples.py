@@ -265,16 +265,16 @@ def main() -> None:
         folder = ROOT / name
         (folder / "scene").mkdir(parents=True, exist_ok=True)
         (folder / "assets").mkdir(exist_ok=True)
-        (folder / "rive-stack.toml").write_text('default_artboard = "Main"\nassets = []\n')
+        (folder / "shoal.toml").write_text('default_artboard = "Main"\nassets = []\n')
         (folder / "scene" / "main.rml").write_text(rml)
         animation = "slide" if name == "18-slide" else "pulse" if name == "19-pulse" else "bounce" if name == "20-bounce" else ""
         command = (
-            f"rive-stack sheet examples/{name} --output examples/{name}/sheet.png --animation {animation} --frames 4 --columns 4"
+            f"shoal sheet examples/{name} --output examples/{name}/sheet.png --animation {animation} --frames 4 --columns 4"
             if animation
-            else f"rive-stack screenshot examples/{name} --output examples/{name}/preview.png"
+            else f"shoal screenshot examples/{name} --output examples/{name}/preview.png"
         )
         (folder / "README.md").write_text(
-            f"# {name}\n\n```bash\nrive-stack verify examples/{name} --format=json\n{command}\n```\n"
+            f"# {name}\n\n```bash\nshoal verify examples/{name} --format=json\n{command}\n```\n"
         )
         lines.append(f"- [{name}]({name}/README.md)")
     (ROOT / "README.md").write_text("\n".join(lines) + "\n")

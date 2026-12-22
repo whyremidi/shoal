@@ -188,7 +188,7 @@ pub fn compile_project(project: &Path) -> CompiledProject {
     {
         diagnostics.push(Diagnostic::error(
             "manifest.default_artboard",
-            project.join(crate::PROJECT_MANIFEST).display().to_string(),
+            crate::manifest::manifest_path(project).display().to_string(),
             1,
             1,
             format!(

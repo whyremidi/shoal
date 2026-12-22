@@ -1,4 +1,4 @@
-# Open Rive stack
+# Shoal
 
 Unofficial tools for `.riv` files. This is not official Rive.
 

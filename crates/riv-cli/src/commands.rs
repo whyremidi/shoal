@@ -28,7 +28,7 @@ pub fn create(path: &Path, json_out: bool) -> u8 {
         return emit(json_out, false, "create", vec![], json!({}), &err.to_string(), 1);
     }
     let writes = [
-        (path.join("rive-stack.toml"), MANIFEST),
+        (path.join("shoal.toml"), MANIFEST),
         (path.join("scene/main.rml"), STARTER_RML),
         (path.join("AGENTS.md"), riv_project::agents_md()),
     ];
