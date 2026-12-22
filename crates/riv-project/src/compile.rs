@@ -48,6 +48,9 @@ const TYPE_TEXT_STYLE: u16 = 137;
 const TYPE_FONT_ASSET: u16 = 141;
 const TYPE_SOLO: u16 = 147;
 const TYPE_TEXT_MODIFIER: u16 = 159;
+const TYPE_TEXT_MODIFIER_RANGE: u16 = 158;
+const TYPE_TEXT_INPUT_TEXT: u16 = 572;
+const TYPE_TEXT_INPUT_CURSOR: u16 = 571;
 const TYPE_NSLICER: u16 = 493;
 const TYPE_AXIS: u16 = 492;
 const TYPE_DASH_PATH: u16 = 506;
@@ -490,6 +493,7 @@ pub(crate) fn compile_child(
             for child in &node.children {
                 compile_child(child, index, next_index, file, ctx);
             }
+            ensure_image_paint_color(index, next_index, file);
         }
         "SolidColor" => {
             *next_index += 1;
@@ -624,6 +628,7 @@ pub(crate) fn compile_child(
             for child in &node.children {
                 compile_child(child, index, next_index, file, ctx);
             }
+            ensure_image_paint_color(index, next_index, file);
         }
         "LinearGradient" | "RadialGradient" | "AngularGradient" => {
             let type_key = match node.name.as_str() {
@@ -898,7 +903,25 @@ pub(crate) fn compile_child(
         }
         "TextModifierGroup" => {
             let index = emit_container(node, TYPE_TEXT_MODIFIER, parent_id, next_index, file, ctx, false);
-            let _ = index;
+            if !node.children.iter().any(|child| child.name == "TextModifierRange") {
+                *next_index += 1;
+                let mut range = RivObject::new(TYPE_TEXT_MODIFIER_RANGE);
+                range.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(index));
+                range.set(327, FieldKind::Float, PropertyValue::Float(0.0));
+                range.set(336, FieldKind::Float, PropertyValue::Float(1.0));
+                range.set(334, FieldKind::Float, PropertyValue::Float(1.0));
+                file.objects.push(range);
+            }
+        }
+        "TextModifierRange" => {
+            *next_index += 1;
+            let mut range = RivObject::new(TYPE_TEXT_MODIFIER_RANGE);
+            set_name(&mut range, node);
+            range.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+            range.set(327, FieldKind::Float, PropertyValue::Float(parse_f32(node, "modifyFrom", 0.0, ctx.diagnostics)));
+            range.set(336, FieldKind::Float, PropertyValue::Float(parse_f32(node, "modifyTo", 1.0, ctx.diagnostics)));
+            range.set(334, FieldKind::Float, PropertyValue::Float(parse_f32(node, "strength", 1.0, ctx.diagnostics)));
+            file.objects.push(range);
         }
         "TextFollowPathModifier" => {
             *next_index += 1;
@@ -907,22 +930,22 @@ pub(crate) fn compile_child(
             modifier.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
             modifier.set(783, FieldKind::Float, PropertyValue::Float(parse_f32(node, "start", 0.0, ctx.diagnostics)));
             modifier.set(784, FieldKind::Float, PropertyValue::Float(parse_f32(node, "end", 1.0, ctx.diagnostics)));
+            modifier.set(785, FieldKind::Float, PropertyValue::Float(parse_f32(node, "strength", 1.0, ctx.diagnostics)));
             let object_index = file.objects.len();
             file.objects.push(modifier);
             if let Some(target) = node.attrs.get("target") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 778, name: target.clone(), node: node.clone() });
             }
         }
-        "TextInput" => {
-            *next_index += 1;
-            let mut input = RivObject::new(TYPE_TEXT_INPUT);
-            set_name(&mut input, node);
-            input.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
-            input.set(PROP_X, FieldKind::Float, PropertyValue::Float(parse_f32(node, "x", 0.0, ctx.diagnostics)));
-            input.set(PROP_Y, FieldKind::Float, PropertyValue::Float(parse_f32(node, "y", 0.0, ctx.diagnostics)));
-            let text = node.attrs.get("text").cloned().unwrap_or_default();
-            input.set(817, FieldKind::Bytes, PropertyValue::Bytes(text.into_bytes()));
-            file.objects.push(input);
+        "TextInput" => compile_text_input(node, parent_id, next_index, file, ctx),
+        "TextInputText" | "TextInputCursor" => {
+            let type_key = if node.name == "TextInputText" {
+                TYPE_TEXT_INPUT_TEXT
+            } else {
+                TYPE_TEXT_INPUT_CURSOR
+            };
+            let index = emit_container(node, type_key, parent_id, next_index, file, ctx, false);
+            let _ = index;
         }
         "Svg" => compile_svg(node, parent_id, next_index, file, ctx),
         "Psd" => compile_psd(node, parent_id, next_index, file, ctx),
@@ -985,13 +1008,25 @@ fn convert_text_to_shapes(node: &RmlNode, parent_id: u64, next_index: &mut u64, 
         ));
         return;
     };
-    let contours = match outline_text(&font.bytes, &text, size) {
+    let mut contours = match outline_text(&font.bytes, &text, size) {
         Ok(contours) => contours,
         Err(message) => {
             ctx.diagnostics.push(Diagnostic::error("text.outline", node.file.clone(), node.line, node.column, message));
             return;
         }
     };
+    let top = contours
+        .iter()
+        .flatten()
+        .map(|(_, y)| *y)
+        .fold(f32::INFINITY, f32::min);
+    if top.is_finite() && top != 0.0 {
+        for contour in &mut contours {
+            for point in contour {
+                point.1 -= top;
+            }
+        }
+    }
     let shape_index = *next_index;
     *next_index += 1;
     let mut shape = RivObject::new(TYPE_SHAPE);
@@ -1021,6 +1056,133 @@ fn convert_text_to_shapes(node: &RmlNode, parent_id: u64, next_index: &mut u64, 
             compile_child(child, shape_index, next_index, file, ctx);
         }
     }
+    if let Some(fill) = file.objects.iter_mut().rev().find(|object| {
+        object.type_key == TYPE_FILL
+            && matches!(object.property(PROP_PARENT_ID).map(|property| &property.value), Some(PropertyValue::Uint(parent)) if *parent == shape_index)
+    }) {
+        if fill.property(40).is_none() {
+            fill.set(40, FieldKind::Uint, PropertyValue::Uint(1));
+        }
+    }
+}
+
+fn ensure_image_paint_color(paint_id: u64, next_index: &mut u64, file: &mut RivFile) {
+    let mut has_image = false;
+    let mut has_color = false;
+    for object in &file.objects {
+        let parent = match object.property(PROP_PARENT_ID).map(|property| &property.value) {
+            Some(PropertyValue::Uint(parent)) => *parent,
+            _ => continue,
+        };
+        if parent != paint_id {
+            continue;
+        }
+        if object.type_key == TYPE_PAINT_IMAGE {
+            has_image = true;
+        }
+        if matches!(object.type_key, TYPE_SOLID_COLOR | TYPE_LINEAR_GRADIENT | TYPE_RADIAL_GRADIENT | TYPE_ANGULAR) {
+            has_color = true;
+        }
+    }
+    if has_image && !has_color {
+        *next_index += 1;
+        let mut color = RivObject::new(TYPE_SOLID_COLOR);
+        color.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(paint_id));
+        color.set(PROP_COLOR, FieldKind::Color, PropertyValue::Color(0xFFFF_FFFF));
+        file.objects.push(color);
+    }
+}
+
+fn compile_text_input(node: &RmlNode, parent_id: u64, next_index: &mut u64, file: &mut RivFile, ctx: &mut Ctx) {
+    let index = *next_index;
+    *next_index += 1;
+    let mut input = RivObject::new(TYPE_TEXT_INPUT);
+    set_name(&mut input, node);
+    input.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+    input.set(PROP_X, FieldKind::Float, PropertyValue::Float(parse_f32(node, "x", 0.0, ctx.diagnostics)));
+    input.set(PROP_Y, FieldKind::Float, PropertyValue::Float(parse_f32(node, "y", 0.0, ctx.diagnostics)));
+    let text = node.attrs.get("text").cloned().unwrap_or_default();
+    input.set(817, FieldKind::Bytes, PropertyValue::Bytes(text.into_bytes()));
+    remember(&mut input, node, index, ctx);
+    file.objects.push(input);
+    for child in &node.children {
+        compile_child(child, index, next_index, file, ctx);
+    }
+    let has_style = file.objects.iter().any(|object| {
+        object.type_key == TYPE_TEXT_STYLE
+            && matches!(object.property(PROP_PARENT_ID).map(|property| &property.value), Some(PropertyValue::Uint(parent)) if *parent == index)
+    });
+    if !has_style {
+        let font = node.attrs.get("font").cloned().or_else(|| {
+            let fonts: Vec<_> = ctx
+                .assets
+                .iter()
+                .filter(|(_, slot)| slot.kind == AssetKind::Font)
+                .map(|(name, _)| name.clone())
+                .collect();
+            if fonts.len() == 1 {
+                Some(fonts[0].clone())
+            } else {
+                None
+            }
+        });
+        let Some(font) = font else {
+            ctx.diagnostics.push(Diagnostic::error(
+                "text.font",
+                node.file.clone(),
+                node.line,
+                node.column,
+                "TextInput needs a font, or a project with one font asset",
+            ));
+            return;
+        };
+        let style_index = *next_index;
+        *next_index += 1;
+        let mut style = RivObject::new(TYPE_TEXT_STYLE);
+        style.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(index));
+        style.set(274, FieldKind::Float, PropertyValue::Float(parse_f32(node, "fontSize", 16.0, ctx.diagnostics)));
+        let object_index = file.objects.len();
+        file.objects.push(style);
+        ctx.pending.push(Pending::Asset { object: object_index, key: 279, name: font, node: node.clone() });
+        emit_input_fill(style_index, next_index, file);
+    }
+    let has_text = child_type(file, index, TYPE_TEXT_INPUT_TEXT);
+    if !has_text {
+        let text_index = *next_index;
+        *next_index += 1;
+        let mut drawable = RivObject::new(TYPE_TEXT_INPUT_TEXT);
+        drawable.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(index));
+        file.objects.push(drawable);
+        emit_input_fill(text_index, next_index, file);
+    }
+    if !child_type(file, index, TYPE_TEXT_INPUT_CURSOR) {
+        let cursor_index = *next_index;
+        *next_index += 1;
+        let mut cursor = RivObject::new(TYPE_TEXT_INPUT_CURSOR);
+        cursor.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(index));
+        file.objects.push(cursor);
+        emit_input_fill(cursor_index, next_index, file);
+    }
+}
+
+fn child_type(file: &RivFile, parent_id: u64, type_key: u16) -> bool {
+    file.objects.iter().any(|object| {
+        object.type_key == type_key
+            && matches!(object.property(PROP_PARENT_ID).map(|property| &property.value), Some(PropertyValue::Uint(parent)) if *parent == parent_id)
+    })
+}
+
+fn emit_input_fill(parent_id: u64, next_index: &mut u64, file: &mut RivFile) {
+    let fill_index = *next_index;
+    *next_index += 1;
+    let mut fill = RivObject::new(TYPE_FILL);
+    fill.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+    file.objects.push(fill);
+    *next_index += 1;
+    let mut color = RivObject::new(TYPE_SOLID_COLOR);
+    color.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(fill_index));
+    color.set(PROP_COLOR, FieldKind::Color, PropertyValue::Color(0xFFFF_FFFF));
+    file.objects.push(color);
 }
 
 fn compile_svg(node: &RmlNode, parent_id: u64, next_index: &mut u64, file: &mut RivFile, ctx: &mut Ctx) {

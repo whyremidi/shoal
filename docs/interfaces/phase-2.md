@@ -8,7 +8,11 @@ Drawing and structure: `Node`, `Group`, `Solo`, `Shape`, `Rectangle`, `Ellipse`,
 
 `Fill` and `Stroke` accept `blendMode`, `isVisible`, and `additiveAmount`. Blend mode names are `inherit`, `srcOver`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `colorDodge`, `colorBurn`, `hardLight`, `softLight`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`, and `additive`. `TrimPath` `mode` is `sequential` or `synchronized`. A missing mode writes `sequential`, because the runtime rejects mode `0`. `GroupEffect` is a child of a `Fill` or `Stroke`. `TargetEffect` is a child of another paint and names that group with `target`.
 
-Text: `Text`, `TextValueRun`, `TextStylePaint`, `TextModifierGroup`, `TextFollowPathModifier`, `TextInput`.
+`PaintImage` multiplies the paint it belongs to. When that `Fill` or `Stroke` has no `SolidColor` or gradient, export writes a white `SolidColor` so the image or artboard paint is visible. The player rasterizes an artboard paint source before it samples that paint.
+
+Text: `Text`, `TextValueRun`, `TextStylePaint`, `TextModifierGroup`, `TextModifierRange`, `TextFollowPathModifier`, `TextInput`, `TextInputText`, `TextInputCursor`.
+
+A `TextModifierGroup` with no `TextModifierRange` exports a range from 0 to 1, because follow path coverage stays zero without a range. `TextInput` needs a font. Export writes a `TextStylePaint`, `TextInputText`, and `TextInputCursor` when those children are omitted, using `font` and `fontSize` on the input or the project's only font. Text with `convert="shapes"` writes closed paths whose top sits on the text position.
 
 Assets: `ImageAsset`, `FontAsset`, `FileAssetContents`. RML may also name an asset file with `asset` or `font`.
 

@@ -226,6 +226,125 @@ fn authored_trim_screenshots_when_runtime_linked() {
     assert!(fs::metadata(&png).unwrap().len() > 100);
 }
 
+#[test]
+fn image_paint_follow_path_input_and_shapes_screenshot_when_runtime_linked() {
+    if !riv_player::Player::runtime_linked() {
+        eprintln!("skipping phase 2 playback screenshots: MIT runtime is not linked");
+        return;
+    }
+    let dir = temp_dir("playback");
+    let project = dir.join("proj");
+    assert!(Command::new(bin())
+        .args(["create", project.to_str().unwrap()])
+        .status()
+        .unwrap()
+        .success());
+    fs::create_dir_all(project.join("assets")).unwrap();
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/16-image/assets/badge.png"),
+        project.join("assets/badge.png"),
+    )
+    .unwrap();
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/15-text/assets/Inter.ttf"),
+        project.join("assets/Inter.ttf"),
+    )
+    .unwrap();
+    fs::write(
+        project.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="200" height="160">
+    <Shape name="Painted" x="40" y="40">
+      <Rectangle width="48" height="48"/>
+      <Fill><PaintImage asset="badge.png"/></Fill>
+    </Shape>
+    <Shape name="Board" x="160" y="40">
+      <Rectangle width="48" height="48"/>
+      <Fill><PaintImage artboard="Badge"/></Fill>
+    </Shape>
+    <Shape name="Path" x="16" y="100">
+      <PointsPath name="Curve" isClosed="false">
+        <StraightVertex x="0" y="0"/>
+        <StraightVertex x="160" y="0"/>
+      </PointsPath>
+      <Stroke thickness="2"><SolidColor colorValue="FF888888"/></Stroke>
+    </Shape>
+    <Text name="Follow" x="16" y="72" width="160" height="28">
+      <TextValueRun text="Follow" style="Body"/>
+      <TextStylePaint name="Body" font="Inter.ttf" fontSize="20">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+      <TextModifierGroup>
+        <TextFollowPathModifier target="Curve"/>
+      </TextModifierGroup>
+    </Text>
+    <TextInput name="Field" x="16" y="120" text="Edit"/>
+    <Text name="Shapes" x="110" y="16" width="80" height="32" convert="shapes">
+      <TextValueRun text="Hi" style="Body"/>
+      <TextStylePaint name="Body" font="Inter.ttf" fontSize="28">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+    </Text>
+  </Artboard>
+  <Artboard name="Badge" width="32" height="32">
+    <Shape name="Dot" x="16" y="16">
+      <Ellipse width="24" height="24"/>
+      <Fill><SolidColor colorValue="FFFF5533"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let png = dir.join("playback.png");
+    let shot = Command::new(bin())
+        .env("LIBGL_ALWAYS_SOFTWARE", "1")
+        .args([
+            "screenshot",
+            project.to_str().unwrap(),
+            "--output",
+            png.to_str().unwrap(),
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        shot.status.success(),
+        "{}",
+        String::from_utf8_lossy(&shot.stderr)
+    );
+    let bytes = fs::read(&png).unwrap();
+    assert!(bytes.len() > 200);
+    let image = png_rgba(&bytes);
+    assert!(region_has_color(&image, 16, 16, 48, 48), "image paint stayed blank");
+    assert!(region_has_color(&image, 136, 16, 48, 48), "artboard paint stayed blank");
+    assert!(region_has_color(&image, 16, 82, 120, 20), "follow path stayed off the path");
+    assert!(region_has_color(&image, 16, 116, 80, 28), "text input stayed blank");
+    assert!(region_has_color(&image, 110, 16, 70, 32), "text to shapes stayed blank");
+}
+
+fn png_rgba(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let mut reader = decoder.read_info().unwrap();
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).unwrap();
+    (info.width, info.height, buf)
+}
+
+fn region_has_color(image: &(u32, u32, Vec<u8>), x: u32, y: u32, w: u32, h: u32) -> bool {
+    let (width, height, pixels) = image;
+    let mut hits = 0;
+    for row in y..(y + h).min(*height) {
+        for col in x..(x + w).min(*width) {
+            let i = ((row * width + col) * 4) as usize;
+            if pixels[i] > 20 || pixels[i + 1] > 20 || pixels[i + 2] > 20 {
+                hits += 1;
+            }
+        }
+    }
+    hits > 8
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
     // Small dependency-free check is unnecessary; compare against the known digest
     // computed by the same command the release used.

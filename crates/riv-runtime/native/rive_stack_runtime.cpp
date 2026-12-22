@@ -18,8 +18,10 @@
 #include "utils/no_op_factory.hpp"
 #include "utils/no_op_renderer.hpp"
 
+#include <rive/renderer/cmd/deferred_canvas_host.hpp>
 #include <rive/renderer/gl/render_context_gl_impl.hpp>
 #include <rive/renderer/gl/render_target_gl.hpp>
+#include <rive/renderer/render_canvas.hpp>
 #include <rive/renderer/rive_renderer.hpp>
 
 #include "glad_custom.h"
@@ -152,6 +154,141 @@ std::unique_ptr<gpu::RenderContext> g_renderContext;
 uint32_t g_surfaceWidth = 0;
 uint32_t g_surfaceHeight = 0;
 
+gpu::RenderTarget* g_frameTarget = nullptr;
+gpu::RenderContext::FrameDescriptor g_frame;
+RiveRenderer* g_liveRenderer = nullptr;
+std::unique_ptr<RiveRenderer> g_compositeRenderer;
+bool g_frameOpen = false;
+
+class ImmediateCanvasHost : public cmd::DeferredCanvasHost
+{
+public:
+    rcp<gpu::RenderCanvas> makeContentCanvas(uint32_t width, uint32_t height) override
+    {
+        auto canvas = g_renderContext->makeRenderCanvas(width, height);
+        if (canvas)
+        {
+            g_renderContext->impl()->ensureCanvasBacking(canvas.get());
+        }
+        return canvas;
+    }
+
+    rcp<gpu::RenderCanvas> makeUnboundContentCanvas(uint32_t width, uint32_t height) override
+    {
+        return makeContentCanvas(width, height);
+    }
+
+    rcp<RenderImage> contentCanvasImage(gpu::RenderCanvas* canvas) override
+    {
+        if (canvas == nullptr)
+        {
+            return nullptr;
+        }
+        return ref_rcp(canvas->renderImage());
+    }
+
+    Renderer* compositeRenderer(Renderer* current) override
+    {
+        (void)current;
+        g_compositeRenderer = std::make_unique<RiveRenderer>(g_renderContext.get());
+        if (g_liveRenderer != nullptr)
+        {
+            g_liveRenderer->copyClipTo(g_compositeRenderer.get());
+            g_liveRenderer->copyColorModulationTo(g_compositeRenderer.get());
+        }
+        return g_compositeRenderer.get();
+    }
+
+    Renderer* beginCanvasContent(gpu::RenderCanvas* canvas, uint32_t clearColor) override
+    {
+        if (canvas == nullptr || g_renderContext == nullptr)
+        {
+            return nullptr;
+        }
+        g_renderContext->impl()->ensureCanvasBacking(canvas);
+        if (canvas->renderTarget() == nullptr)
+        {
+            return nullptr;
+        }
+        if (g_frameOpen && g_frameTarget != nullptr)
+        {
+            g_renderContext->flush({.renderTarget = g_frameTarget});
+            g_frameOpen = false;
+        }
+        gpu::RenderContext::FrameDescriptor frame;
+        frame.renderTargetWidth = canvas->width();
+        frame.renderTargetHeight = canvas->height();
+        frame.loadAction = gpu::LoadAction::clear;
+        frame.clearColor = clearColor;
+        frame.msaaSampleCount = 1;
+        g_renderContext->beginFrame(frame);
+        g_canvasRenderer = std::make_unique<RiveRenderer>(g_renderContext.get());
+        m_canvas = canvas;
+        return g_canvasRenderer.get();
+    }
+
+    void endCanvasContent(gpu::RenderCanvas* canvas) override
+    {
+        if (m_canvas == nullptr || canvas != m_canvas)
+        {
+            return;
+        }
+        g_renderContext->flush({.renderTarget = canvas->renderTarget()});
+        g_canvasRenderer.reset();
+        m_canvas = nullptr;
+        if (g_frameTarget != nullptr)
+        {
+            auto resume = g_frame;
+            resume.loadAction = gpu::LoadAction::preserveRenderTarget;
+            g_renderContext->beginFrame(resume);
+            g_frameOpen = true;
+        }
+    }
+
+private:
+    gpu::RenderCanvas* m_canvas = nullptr;
+    std::unique_ptr<RiveRenderer> g_canvasRenderer;
+};
+
+class HostFactory : public Factory
+{
+public:
+    explicit HostFactory(gpu::RenderContext* context) : m_context(context) {}
+
+    cmd::DeferredCanvasHost* canvasContentHost() override { return &m_host; }
+    Factory* renderContext() override { return m_context; }
+
+    rcp<RenderBuffer> makeRenderBuffer(RenderBufferType type, RenderBufferFlags flags, size_t size) override
+    {
+        return m_context->makeRenderBuffer(type, flags, size);
+    }
+    rcp<RenderShader> makeLinearGradient(float sx, float sy, float ex, float ey, const ColorInt colors[], const float stops[], size_t count) override
+    {
+        return m_context->makeLinearGradient(sx, sy, ex, ey, colors, stops, count);
+    }
+    rcp<RenderShader> makeRadialGradient(float cx, float cy, float radius, const ColorInt colors[], const float stops[], size_t count) override
+    {
+        return m_context->makeRadialGradient(cx, cy, radius, colors, stops, count);
+    }
+    rcp<RenderShader> makeAngularGradient(const ColorInt colors[], const float stops[], size_t count) override
+    {
+        return m_context->makeAngularGradient(colors, stops, count);
+    }
+    rcp<RenderPath> makeRenderPath(RawPath& path, FillRule rule) override
+    {
+        return m_context->makeRenderPath(path, rule);
+    }
+    rcp<RenderPath> makeEmptyRenderPath() override { return m_context->makeEmptyRenderPath(); }
+    rcp<RenderPaint> makeRenderPaint() override { return m_context->makeRenderPaint(); }
+    rcp<RenderImage> decodeImage(Span<const uint8_t> bytes) override { return m_context->decodeImage(bytes); }
+
+private:
+    gpu::RenderContext* m_context;
+    ImmediateCanvasHost m_host;
+};
+
+std::unique_ptr<HostFactory> g_hostFactory;
+
 bool ensure_gl()
 {
     if (g_glReady)
@@ -218,6 +355,7 @@ bool ensure_gl()
         g_error = "Rive Renderer GL context failed";
         return false;
     }
+    g_hostFactory = std::make_unique<HostFactory>(g_renderContext.get());
     return true;
 }
 
@@ -303,9 +441,9 @@ void* rive_stack_load_with_assets(
     }
     static NoOpFactory fallbackFactory;
     Factory* factory = &fallbackFactory;
-    if (ensure_gl() && g_renderContext)
+    if (ensure_gl() && g_hostFactory)
     {
-        factory = g_renderContext.get();
+        factory = g_hostFactory.get();
     }
     ImportResult result = ImportResult::success;
     rcp<FileAssetLoader> loader;
@@ -720,9 +858,13 @@ int rive_stack_draw_rgba(void* raw,
         frame.clearColor = 0xff1d1d1d;
         frame.msaaSampleCount = 1;
         g_renderContext->releaseResources();
+        g_frame = frame;
+        g_frameTarget = target.get();
         g_renderContext->beginFrame(frame);
+        g_frameOpen = true;
 
         RiveRenderer renderer(g_renderContext.get());
+        g_liveRenderer = &renderer;
         renderer.save();
         AABB artboardBounds(0, 0, artboard->width(), artboard->height());
         AABB frameBounds(0, 0, static_cast<float>(width), static_cast<float>(height));
@@ -730,8 +872,15 @@ int rive_stack_draw_rgba(void* raw,
             computeAlignment(Fit::contain, Alignment::center, frameBounds, artboardBounds));
         artboard->draw(&renderer);
         renderer.restore();
+        g_liveRenderer = nullptr;
 
-        g_renderContext->flush({.renderTarget = target.get()});
+        if (g_frameOpen)
+        {
+            g_renderContext->flush({.renderTarget = target.get()});
+            g_frameOpen = false;
+        }
+        g_frameTarget = nullptr;
+        g_compositeRenderer.reset();
         glFinish();
         target->bindDestinationFramebuffer(GL_READ_FRAMEBUFFER);
         glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);

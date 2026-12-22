@@ -62,8 +62,11 @@ const KNOWN_TYPES: &[&str] = &[
     "TextValueRun",
     "TextStylePaint",
     "TextModifierGroup",
+    "TextModifierRange",
     "TextFollowPathModifier",
     "TextInput",
+    "TextInputText",
+    "TextInputCursor",
     "Svg",
     "Psd",
     "LinearAnimation",
@@ -324,8 +327,9 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("TextValueRun", "text" | "style" | "language")
             | ("TextStylePaint", "font" | "fontSize" | "language")
             | ("TextModifierGroup", "opacity" | "x" | "y")
+            | ("TextModifierRange", "modifyFrom" | "modifyTo" | "strength")
             | ("TextFollowPathModifier", "target" | "start" | "end" | "strength")
-            | ("TextInput", "text" | "width" | "height")
+            | ("TextInput", "text" | "width" | "height" | "font" | "fontSize")
             | ("Svg" | "Psd", "asset" | "x" | "y")
             | ("Solo", "active")
             | ("LinearAnimation", "fps" | "duration" | "speed" | "loop" | "workStart" | "workEnd" | "enableWorkArea")

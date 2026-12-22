@@ -298,6 +298,65 @@ fn authored_trim_and_blend_write_runtime_properties() {
 }
 
 #[test]
+fn image_paint_follow_path_and_text_input_write_playback_objects() {
+    let dir = temp_project();
+    fs::create_dir_all(dir.join("assets")).unwrap();
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/16-image/assets/badge.png"),
+        dir.join("assets/badge.png"),
+    )
+    .unwrap();
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/15-text/assets/Inter.ttf"),
+        dir.join("assets/Inter.ttf"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="200" height="120">
+    <Shape name="Painted" x="40" y="40">
+      <Rectangle width="40" height="40"/>
+      <Fill><PaintImage asset="badge.png"/></Fill>
+    </Shape>
+    <Shape name="Path" x="8" y="80">
+      <PointsPath name="Curve" isClosed="false">
+        <StraightVertex x="0" y="0"/>
+        <StraightVertex x="80" y="0"/>
+      </PointsPath>
+    </Shape>
+    <Text name="Follow" x="8" y="8" width="160" height="32">
+      <TextValueRun text="Hi" style="Body"/>
+      <TextStylePaint name="Body" font="Inter.ttf" fontSize="20">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+      <TextModifierGroup>
+        <TextFollowPathModifier target="Curve"/>
+      </TextModifierGroup>
+    </Text>
+    <TextInput name="Field" x="8" y="90" text="Edit"/>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(
+        compiled.diagnostics.iter().all(|diagnostic| !diagnostic.is_error()),
+        "{:?}",
+        compiled.diagnostics
+    );
+    let types: Vec<u16> = compiled.file.objects.iter().map(|object| object.type_key).collect();
+    assert!(types.contains(&113));
+    assert!(types.contains(&18));
+    assert!(types.contains(&158));
+    assert!(types.contains(&547));
+    assert!(types.contains(&569));
+    assert!(types.contains(&572));
+    assert!(types.contains(&571));
+}
+
+#[test]
 fn schema_lists_phase2_types() {
     let ellipse = lookup_schema(&SchemaQuery {
         name: Some("Ellipse".into()),

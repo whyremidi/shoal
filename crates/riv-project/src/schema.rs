@@ -121,6 +121,12 @@ fn phase2_types() -> Vec<SchemaType> {
             prop("align", 281, "uint", true, true),
         ]),
         ty("TextValueRun", 135, vec![prop("text", 268, "string", false, false)]),
+        ty("TextModifierRange", 158, vec![
+            prop("modifyFrom", 327, "float", true, false),
+            prop("modifyTo", 336, "float", true, false),
+            prop("strength", 334, "float", true, false),
+        ]),
+        ty("TextInput", 569, vec![prop("text", 817, "string", false, false)]),
         ty("LinearAnimation", 31, vec![
             prop("name", 55, "string", false, false),
             prop("fps", 56, "uint", false, false),
