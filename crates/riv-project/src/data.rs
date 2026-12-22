@@ -27,6 +27,7 @@ pub struct DataIndex {
     pending_view_models: Vec<PendingName>,
     pending_enums: Vec<PendingName>,
     pending_interpolators: Vec<PendingName>,
+    pending_list_instances: Vec<PendingListInstance>,
 }
 
 #[derive(Clone)]
@@ -39,6 +40,13 @@ struct PendingName {
     object: usize,
     key: u16,
     name: String,
+    node: RmlNode,
+}
+
+struct PendingListInstance {
+    object: usize,
+    view_model: String,
+    instance: String,
     node: RmlNode,
 }
 
@@ -289,6 +297,7 @@ pub fn compile_listener_extras(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx
                     child.attrs.get("path").map(String::as_str).unwrap_or(""),
                     ctx,
                 );
+                set_uint(&mut input, 965, 11);
                 set_bytes(&mut input, 963, riv_format::data::encode_path(&path));
                 file.objects.push(input);
             }
@@ -593,12 +602,20 @@ fn compile_instance_value(
                 node: node.clone(),
             });
             if let Some(instance) = node.attrs.get("viewModelInstance") {
-                if let Some(instances) = ctx.data.instances.get(name) {
-                    if let Some(index) = instances.iter().position(|item| item == instance) {
-                        set_uint(&mut file.objects[object_index], 550, index as u64);
-                    }
-                }
+                ctx.data.pending_list_instances.push(PendingListInstance {
+                    object: object_index,
+                    view_model: name.clone(),
+                    instance: instance.clone(),
+                    node: node.clone(),
+                });
             }
+        } else if let Some(instance) = node.attrs.get("viewModelInstance") {
+            ctx.data.pending_list_instances.push(PendingListInstance {
+                object: object_index,
+                view_model: String::new(),
+                instance: instance.clone(),
+                node: node.clone(),
+            });
         }
         return;
     }
@@ -1050,6 +1067,36 @@ fn resolve_data_pending(file: &mut RivFile, ctx: &mut Ctx) {
     }
 }
 
+pub fn resolve_list_item_instances(file: &mut RivFile, ctx: &mut Ctx) {
+    let items = std::mem::take(&mut ctx.data.pending_list_instances);
+    for item in items {
+        let index = ctx
+            .data
+            .instances
+            .get(&item.view_model)
+            .and_then(|instances| instances.iter().position(|name| name == &item.instance));
+        if let Some(index) = index {
+            set_uint(&mut file.objects[item.object], 550, index as u64);
+        } else {
+            ctx.diagnostics.push(Diagnostic::error(
+                "rml.ref",
+                item.node.file,
+                item.node.line,
+                item.node.column,
+                format!(
+                    "no view model instance named {} on {}",
+                    item.instance,
+                    if item.view_model.is_empty() {
+                        "the list item view model"
+                    } else {
+                        &item.view_model
+                    }
+                ),
+            ));
+        }
+    }
+}
+
 fn emit_component(
     node: &RmlNode,
     type_key: u16,
@@ -1137,6 +1184,9 @@ fn bind_property_key(target: &str, property: &str) -> Option<u16> {
         ("TextValueRun", "text") => 268,
         ("Text", "width") => 285,
         ("Text", "height") => 286,
+        ("Image", "asset") => 206,
+        ("TextStylePaint", "font") => 279,
+        ("NestedArtboard", "artboard") => 197,
         ("CustomPropertyNumber", "propertyValue") => 243,
         ("CustomPropertyBoolean", "propertyValue") => 245,
         ("CustomPropertyString", "propertyValue") => 246,
@@ -1146,12 +1196,24 @@ fn bind_property_key(target: &str, property: &str) -> Option<u16> {
         ("ViewModelInstanceString", "propertyValue") => 561,
         ("ViewModelInstanceBoolean", "propertyValue") => 593,
         ("ViewModelInstanceColor", "propertyValue") => 555,
+        ("ViewModelInstanceEnum", "propertyValue") => 560,
+        ("ViewModelInstanceViewModel", "propertyValue") => 577,
+        ("ViewModelInstanceArtboard", "propertyValue") => 846,
+        ("ViewModelInstanceAssetImage" | "ViewModelInstanceAssetFont" | "ViewModelInstanceAssetBlob", "propertyValue") => 824,
+        ("ViewModelInstanceSymbolListIndex", "propertyValue") => 814,
+        ("StringTemplateArgumentString", "propertyValue") => 482,
+        ("StringTemplateArgumentNumber", "propertyValue") => 483,
+        ("CustomPropertyTrigger", "propertyValue") => 870,
         ("BindablePropertyNumber", "propertyValue") => 636,
         ("BindablePropertyString", "propertyValue") => 635,
         ("BindablePropertyBoolean", "propertyValue") => 634,
         ("BindablePropertyColor", "propertyValue") => 638,
+        ("BindablePropertyEnum", "propertyValue") => 637,
         ("BindablePropertyTrigger" | "BindablePropertyInteger", "propertyValue") => 686,
-        (_, "propertyValue") => 636,
+        ("BindablePropertyAsset", "propertyValue") => 823,
+        ("BindablePropertyId", "propertyValue") => 823,
+        ("BindablePropertyArtboard", "propertyValue") => 846,
+        ("BindablePropertyViewModel", "propertyValue") => 577,
         _ => return None,
     })
 }

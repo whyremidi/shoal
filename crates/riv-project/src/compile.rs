@@ -213,6 +213,7 @@ pub fn compile_project(project: &Path) -> CompiledProject {
     for artboard in &artboards {
         compile_artboard(artboard, &mut file, &mut ctx);
     }
+    crate::data::resolve_list_item_instances(&mut file, &mut ctx);
     resolve_pending(&mut file, &mut ctx);
 
     if !file

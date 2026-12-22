@@ -485,9 +485,15 @@ fn compile_listener(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx: 
             }
         }
         other => {
-            let mut input = RivObject::new(TYPE_LISTENER_INPUT);
-            input.set(965, FieldKind::Uint, PropertyValue::Uint(listener_type(other)));
-            file.objects.push(input);
+            let view_model_input = node
+                .children
+                .iter()
+                .any(|child| child.name == "ListenerInputTypeViewModel");
+            if !view_model_input {
+                let mut input = RivObject::new(TYPE_LISTENER_INPUT);
+                input.set(965, FieldKind::Uint, PropertyValue::Uint(listener_type(other)));
+                file.objects.push(input);
+            }
         }
     }
     for child in &node.children {
