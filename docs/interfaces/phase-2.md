@@ -4,7 +4,9 @@ These types are the Phase 2 contract. Phase 1 commands, JSON, project layout, an
 
 ## RML types
 
-Drawing and structure: `Node`, `Group`, `Solo`, `Shape`, `Rectangle`, `Ellipse`, `Triangle`, `Polygon`, `Star`, `PointsPath`, `StraightVertex`, `CubicDetachedVertex`, `CubicAsymmetricVertex`, `Fill`, `Stroke`, `SolidColor`, `LinearGradient`, `RadialGradient`, `AngularGradient`, `GradientStop`, `PaintImage`, `ClippingShape`, `TrimPath`, `DashPath`, `Dash`, `Feather`, `DrawRules`, `DrawTarget`, `NestedArtboard`, `Image`, `NSlicer`, `Axis`.
+Drawing and structure: `Node`, `Group`, `Solo`, `Shape`, `Rectangle`, `Ellipse`, `Triangle`, `Polygon`, `Star`, `PointsPath`, `StraightVertex`, `CubicDetachedVertex`, `CubicAsymmetricVertex`, `Fill`, `Stroke`, `SolidColor`, `LinearGradient`, `RadialGradient`, `AngularGradient`, `GradientStop`, `PaintImage`, `ClippingShape`, `TrimPath`, `DashPath`, `Dash`, `Feather`, `GroupEffect`, `TargetEffect`, `DrawRules`, `DrawTarget`, `NestedArtboard`, `Image`, `NSlicer`, `Axis`.
+
+`Fill` and `Stroke` accept `blendMode`, `isVisible`, and `additiveAmount`. Blend mode names are `inherit`, `srcOver`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `colorDodge`, `colorBurn`, `hardLight`, `softLight`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`, and `additive`. `TrimPath` `mode` is `sequential` or `synchronized`. A missing mode writes `sequential`, because the runtime rejects mode `0`. `GroupEffect` is a child of a `Fill` or `Stroke`. `TargetEffect` is a child of another paint and names that group with `target`.
 
 Text: `Text`, `TextValueRun`, `TextStylePaint`, `TextModifierGroup`, `TextFollowPathModifier`, `TextInput`.
 
@@ -26,7 +28,7 @@ These attributes name another object. The compiler resolves the name to the artb
 | `font` | `TextStylePaint` | font asset file |
 | `asset` | `Image`, `PaintImage` | image asset file |
 | `artboard` | `NestedArtboard`, `PaintImage` | artboard name |
-| `target` | `TextFollowPathModifier`, `DrawTarget`, `DrawRules` | shape, drawable, or draw target |
+| `target` | `TextFollowPathModifier`, `DrawTarget`, `DrawRules`, `TargetEffect` | shape, drawable, draw target, or group effect |
 | `placement` | `DrawTarget` | `before` or `after` the target drawable |
 
 `DrawTarget` is a child of `DrawRules`. `DrawRules` `target` names the active `DrawTarget`.

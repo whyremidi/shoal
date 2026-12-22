@@ -50,6 +50,8 @@ const KNOWN_TYPES: &[&str] = &[
     "DashPath",
     "Dash",
     "Feather",
+    "GroupEffect",
+    "TargetEffect",
     "DrawRules",
     "DrawTarget",
     "NestedArtboard",
@@ -298,8 +300,8 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("StraightVertex", "x" | "y" | "radius")
             | ("CubicDetachedVertex", "x" | "y" | "inRotation" | "inDistance" | "outRotation" | "outDistance")
             | ("CubicAsymmetricVertex", "x" | "y" | "rotation" | "inDistance" | "outDistance")
-            | ("Fill", "fillRule" | "blendMode" | "isVisible")
-            | ("Stroke", "thickness" | "cap" | "join" | "position" | "blendMode" | "isVisible")
+            | ("Fill", "fillRule" | "blendMode" | "isVisible" | "additiveAmount")
+            | ("Stroke", "thickness" | "cap" | "join" | "position" | "blendMode" | "isVisible" | "additiveAmount")
             | ("SolidColor", "colorValue" | "color")
             | ("LinearGradient" | "RadialGradient" | "AngularGradient", "startX" | "startY" | "endX" | "endY" | "opacity")
             | ("GradientStop", "colorValue" | "color" | "position")
@@ -308,7 +310,8 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("TrimPath", "start" | "end" | "offset" | "mode")
             | ("DashPath", "offset")
             | ("Dash", "length")
-            | ("Feather", "strength" | "offsetX" | "offsetY" | "inner")
+            | ("Feather", "strength" | "offsetX" | "offsetY" | "inner" | "space")
+            | ("TargetEffect", "target")
             | ("DrawRules", "target")
             | ("DrawTarget", "target" | "placement")
             | ("KeyFrameId", "frame" | "value")

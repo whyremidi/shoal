@@ -71,7 +71,12 @@ fn phase1_types() -> Vec<SchemaType> {
             prop("originX", 123, "float", true, true),
             prop("originY", 124, "float", true, true),
         ]),
-        ty("Fill", 20, vec![prop("name", 4, "string", false, false)]),
+        ty("Fill", 20, vec![
+            prop("name", 4, "string", false, false),
+            prop("blendMode", 747, "uint", true, false),
+            prop("isVisible", 41, "bool", true, false),
+            prop("additiveAmount", 452, "uint", true, false),
+        ]),
         ty("SolidColor", 18, vec![prop("colorValue", 37, "color", true, true)]),
     ];
     types.extend(phase2_types());
@@ -91,7 +96,20 @@ fn phase2_types() -> Vec<SchemaType> {
         ]),
         ty("Polygon", 51, vec![prop("points", 0, "uint", false, false)]),
         ty("Star", 52, vec![prop("points", 0, "uint", false, false)]),
-        ty("Stroke", 24, vec![prop("thickness", 47, "float", true, true)]),
+        ty("Stroke", 24, vec![
+            prop("thickness", 47, "float", true, true),
+            prop("blendMode", 747, "uint", true, false),
+            prop("isVisible", 41, "bool", true, false),
+            prop("additiveAmount", 452, "uint", true, false),
+        ]),
+        ty("TrimPath", 47, vec![
+            prop("start", 114, "float", true, true),
+            prop("end", 115, "float", true, true),
+            prop("offset", 116, "float", true, true),
+            prop("mode", 117, "uint", true, false),
+        ]),
+        ty("GroupEffect", 645, vec![prop("name", 4, "string", false, false)]),
+        ty("TargetEffect", 644, vec![prop("target", 922, "id", false, false)]),
         ty("LinearGradient", 22, vec![
             prop("startX", 42, "float", true, true),
             prop("endX", 0, "float", true, true),

@@ -55,6 +55,8 @@ const TYPE_DASH: u16 = 507;
 const TYPE_FEATHER: u16 = 533;
 const TYPE_FOLLOW_PATH: u16 = 547;
 const TYPE_TEXT_INPUT: u16 = 569;
+const TYPE_TARGET_EFFECT: u16 = 644;
+const TYPE_GROUP_EFFECT: u16 = 645;
 
 #[derive(Clone, Debug)]
 pub struct CompiledProject {
@@ -482,6 +484,7 @@ pub(crate) fn compile_child(
             if let Some(rule) = node.attrs.get("fillRule") {
                 fill.set(40, FieldKind::Uint, PropertyValue::Uint(rule.parse().unwrap_or(0)));
             }
+            apply_paint_attrs(&mut fill, node, ctx);
             remember(&mut fill, node, index, ctx);
             file.objects.push(fill);
             for child in &node.children {
@@ -617,6 +620,7 @@ pub(crate) fn compile_child(
                 };
                 object.set(470, FieldKind::Uint, PropertyValue::Uint(value));
             }
+            apply_paint_attrs(object, node, ctx);
             for child in &node.children {
                 compile_child(child, index, next_index, file, ctx);
             }
@@ -680,6 +684,12 @@ pub(crate) fn compile_child(
             if let Some(source) = node.attrs.get("source") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 92, name: source.clone(), node: node.clone() });
             }
+            if let Some(rule) = node.attrs.get("fillRule") {
+                file.objects[object_index].set(93, FieldKind::Uint, PropertyValue::Uint(rule.parse().unwrap_or(0)));
+            }
+            if let Some(visible) = node.attrs.get("isVisible") {
+                file.objects[object_index].set(94, FieldKind::Bool, PropertyValue::Bool(visible != "false" && visible != "0"));
+            }
         }
         "TrimPath" => {
             let index = *next_index;
@@ -690,6 +700,7 @@ pub(crate) fn compile_child(
             trim.set(114, FieldKind::Float, PropertyValue::Float(parse_f32(node, "start", 0.0, ctx.diagnostics)));
             trim.set(115, FieldKind::Float, PropertyValue::Float(parse_f32(node, "end", 1.0, ctx.diagnostics)));
             trim.set(116, FieldKind::Float, PropertyValue::Float(parse_f32(node, "offset", 0.0, ctx.diagnostics)));
+            trim.set(117, FieldKind::Uint, PropertyValue::Uint(trim_mode(node, ctx.diagnostics)));
             file.objects.push(trim);
             for child in &node.children {
                 compile_child(child, index, next_index, file, ctx);
@@ -721,7 +732,48 @@ pub(crate) fn compile_child(
             set_name(&mut feather, node);
             feather.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
             feather.set(749, FieldKind::Float, PropertyValue::Float(parse_f32(node, "strength", 1.0, ctx.diagnostics)));
+            if let Some(space) = node.attrs.get("space") {
+                let value = match space.as_str() {
+                    "local" => 1,
+                    "world" => 0,
+                    other => other.parse().unwrap_or(0),
+                };
+                feather.set(748, FieldKind::Uint, PropertyValue::Uint(value));
+            }
+            if node.attrs.contains_key("offsetX") {
+                feather.set(750, FieldKind::Float, PropertyValue::Float(parse_f32(node, "offsetX", 0.0, ctx.diagnostics)));
+            }
+            if node.attrs.contains_key("offsetY") {
+                feather.set(751, FieldKind::Float, PropertyValue::Float(parse_f32(node, "offsetY", 0.0, ctx.diagnostics)));
+            }
+            if let Some(inner) = node.attrs.get("inner") {
+                feather.set(752, FieldKind::Bool, PropertyValue::Bool(inner != "false" && inner != "0"));
+            }
             file.objects.push(feather);
+        }
+        "GroupEffect" => {
+            let index = *next_index;
+            *next_index += 1;
+            let mut group = RivObject::new(TYPE_GROUP_EFFECT);
+            set_name(&mut group, node);
+            group.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+            remember(&mut group, node, index, ctx);
+            file.objects.push(group);
+            for child in &node.children {
+                compile_child(child, index, next_index, file, ctx);
+            }
+        }
+        "TargetEffect" => {
+            *next_index += 1;
+            let mut target = RivObject::new(TYPE_TARGET_EFFECT);
+            set_name(&mut target, node);
+            target.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+            let object_index = file.objects.len();
+            remember(&mut target, node, *next_index - 1, ctx);
+            file.objects.push(target);
+            if let Some(name) = node.attrs.get("target") {
+                ctx.pending.push(Pending::Id { object: object_index, key: 922, name: name.clone(), node: node.clone() });
+            }
         }
         "DrawRules" => {
             let index = *next_index;
@@ -1269,6 +1321,69 @@ pub(crate) fn property_key(name: &str) -> u16 {
         "drawableFlags" => 129,
         "drawTargetId" | "drawOrder" => 121,
         other => other.parse().unwrap_or(13),
+    }
+}
+
+fn apply_paint_attrs(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {
+    if let Some(mode) = node.attrs.get("blendMode") {
+        match blend_mode(mode) {
+            Some(value) => object.set(747, FieldKind::Uint, PropertyValue::Uint(value)),
+            None => ctx.diagnostics.push(Diagnostic::error(
+                "rml.blend",
+                node.file.clone(),
+                node.line,
+                node.column,
+                format!("unknown blendMode {mode}"),
+            )),
+        }
+    }
+    if let Some(visible) = node.attrs.get("isVisible") {
+        object.set(41, FieldKind::Bool, PropertyValue::Bool(visible != "false" && visible != "0"));
+    }
+    if node.attrs.contains_key("additiveAmount") {
+        let amount = parse_f32(node, "additiveAmount", 255.0, ctx.diagnostics).clamp(0.0, 255.0) as u64;
+        object.set(452, FieldKind::Uint, PropertyValue::Uint(amount));
+    }
+}
+
+fn blend_mode(value: &str) -> Option<u64> {
+    Some(match value {
+        "inherit" => 127,
+        "srcOver" | "normal" => 3,
+        "additive" | "plus" => 12,
+        "screen" => 14,
+        "overlay" => 15,
+        "darken" => 16,
+        "lighten" => 17,
+        "colorDodge" => 18,
+        "colorBurn" => 19,
+        "hardLight" => 20,
+        "softLight" => 21,
+        "difference" => 22,
+        "exclusion" => 23,
+        "multiply" => 24,
+        "hue" => 25,
+        "saturation" => 26,
+        "color" => 27,
+        "luminosity" => 28,
+        other => other.parse().ok()?,
+    })
+}
+
+fn trim_mode(node: &RmlNode, diagnostics: &mut Vec<Diagnostic>) -> u64 {
+    match node.attrs.get("mode").map(String::as_str) {
+        None | Some("sequential") | Some("1") => 1,
+        Some("synchronized") | Some("2") => 2,
+        Some(other) => {
+            diagnostics.push(Diagnostic::error(
+                "rml.trim",
+                node.file.clone(),
+                node.line,
+                node.column,
+                format!("trim mode must be sequential or synchronized, not {other}"),
+            ));
+            1
+        }
     }
 }
 

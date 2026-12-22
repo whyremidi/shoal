@@ -254,6 +254,50 @@ fn missing_scene_is_reported() {
 }
 
 #[test]
+fn authored_trim_and_blend_write_runtime_properties() {
+    let dir = temp_project();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="100" height="100">
+    <Shape name="Box" x="50" y="50">
+      <Rectangle width="40" height="40"/>
+      <Stroke name="Edge" thickness="4" blendMode="multiply">
+        <SolidColor colorValue="FFFF0000"/>
+        <TrimPath name="Trim" start="0.2" end="0.8"/>
+        <GroupEffect name="Shared">
+          <TrimPath start="0" end="1" mode="synchronized"/>
+        </GroupEffect>
+      </Stroke>
+      <Fill name="Paint" blendMode="screen" isVisible="true">
+        <SolidColor colorValue="FF00FF00"/>
+        <TargetEffect target="Shared"/>
+      </Fill>
+    </Shape>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(
+        compiled.diagnostics.iter().all(|diagnostic| !diagnostic.is_error()),
+        "{:?}",
+        compiled.diagnostics
+    );
+    let trims: Vec<_> = compiled.file.objects.iter().filter(|object| object.type_key == 47).collect();
+    assert_eq!(trims.len(), 2);
+    assert_eq!(format!("{:?}", trims[0].property(117).unwrap().value), "Uint(1)");
+    assert_eq!(format!("{:?}", trims[1].property(117).unwrap().value), "Uint(2)");
+    let stroke = compiled.file.objects.iter().find(|object| object.type_key == 24).unwrap();
+    assert_eq!(format!("{:?}", stroke.property(747).unwrap().value), "Uint(24)");
+    let fill = compiled.file.objects.iter().find(|object| object.type_key == 20).unwrap();
+    assert_eq!(format!("{:?}", fill.property(747).unwrap().value), "Uint(14)");
+    assert!(compiled.file.objects.iter().any(|object| object.type_key == 645));
+    assert!(compiled.file.objects.iter().any(|object| object.type_key == 644));
+}
+
+#[test]
 fn schema_lists_phase2_types() {
     let ellipse = lookup_schema(&SchemaQuery {
         name: Some("Ellipse".into()),

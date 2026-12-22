@@ -178,6 +178,54 @@ fn sheet_and_drive_write_png_when_runtime_linked() {
     assert_eq!(miss_json["result"]["hit"], false);
 }
 
+#[test]
+fn authored_trim_screenshots_when_runtime_linked() {
+    if !riv_player::Player::runtime_linked() {
+        eprintln!("skipping trim screenshot: MIT runtime is not linked");
+        return;
+    }
+    let dir = temp_dir("trim");
+    let project = dir.join("proj");
+    assert!(Command::new(bin())
+        .args(["create", project.to_str().unwrap()])
+        .status()
+        .unwrap()
+        .success());
+    fs::write(
+        project.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="100" height="100">
+    <Shape name="Box" x="50" y="50">
+      <Rectangle width="40" height="40"/>
+      <Stroke thickness="6">
+        <SolidColor colorValue="FFFF0000"/>
+        <TrimPath start="0.15" end="0.7"/>
+      </Stroke>
+    </Shape>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let png = dir.join("trim.png");
+    let shot = Command::new(bin())
+        .args([
+            "screenshot",
+            project.to_str().unwrap(),
+            "--output",
+            png.to_str().unwrap(),
+            "--format=json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        shot.status.success(),
+        "{}",
+        String::from_utf8_lossy(&shot.stderr)
+    );
+    assert!(fs::metadata(&png).unwrap().len() > 100);
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
     // Small dependency-free check is unnecessary; compare against the known digest
     // computed by the same command the release used.
