@@ -16,6 +16,8 @@ Nested playback: `NestedLinearAnimation`, `NestedStateMachine`.
 
 Events and focus used by listeners: `Event`, `FocusData`. A keyboard or gamepad listener needs `FocusData` on its target. Full focus and semantics stay Phase 4. `FocusData` here is the playback attachment those listeners require.
 
+`shoal schema <Type> --format=json` lists each type named above.
+
 Unknown types and attributes stay warnings.
 
 ## Name references

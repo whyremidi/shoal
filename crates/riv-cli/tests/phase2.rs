@@ -108,6 +108,15 @@ fn preview_writes_color_back_to_text() {
     assert!(preview.status.success(), "{}", String::from_utf8_lossy(&preview.stderr));
     let text = fs::read_to_string(project.join("scene/main.rml")).unwrap();
     assert!(text.contains("FF00AA00"));
+    let cli = dir.join("cli.riv");
+    let editor = dir.join("editor.riv");
+    assert!(Command::new(bin())
+        .args(["export", project.to_str().unwrap(), "--output", cli.to_str().unwrap()])
+        .status()
+        .unwrap()
+        .success());
+    riv_editor::export_same(&project, &editor).unwrap();
+    assert_eq!(fs::read(&cli).unwrap(), fs::read(&editor).unwrap());
 }
 
 #[test]

@@ -168,8 +168,11 @@ fn schema_search_and_filters() {
         animatable: false,
         bindable: false,
     });
-    assert_eq!(search.types.len(), 1);
-    assert_eq!(search.types[0].name, "Rectangle");
+    assert!(search.types.iter().any(|item| item.name == "Rectangle"));
+    assert!(search
+        .types
+        .iter()
+        .all(|item| item.name.to_ascii_lowercase().contains("rect")));
 
     let animatable = lookup_schema(&SchemaQuery {
         name: Some("Artboard".into()),
@@ -372,6 +375,68 @@ fn schema_lists_phase2_types() {
         bindable: false,
     });
     assert_eq!(text.types[0].name, "Text");
+    for name in [
+        "Node",
+        "Group",
+        "Solo",
+        "PaintImage",
+        "ClippingShape",
+        "TextFollowPathModifier",
+        "TextInput",
+        "KeyFrameDouble",
+        "ImageAsset",
+        "FontAsset",
+    ] {
+        let found = lookup_schema(&SchemaQuery {
+            name: Some(name.into()),
+            search: None,
+            animatable: false,
+            bindable: false,
+        });
+        assert_eq!(found.types.len(), 1, "{name}");
+        assert_eq!(found.types[0].name, name);
+    }
+    let gradient = lookup_schema(&SchemaQuery {
+        name: Some("LinearGradient".into()),
+        search: None,
+        animatable: false,
+        bindable: false,
+    });
+    let end_x = gradient.types[0]
+        .properties
+        .iter()
+        .find(|property| property.name == "endX")
+        .unwrap();
+    assert_eq!(end_x.key, 34);
+}
+
+#[test]
+fn schema_lists_phase3_types() {
+    for (name, key) in [
+        ("BlendState1DInput", 76),
+        ("NestedLinearAnimation", 97),
+        ("Skin", 43),
+        ("ElasticInterpolator", 174),
+        ("ListenerInputTypeKeyboard", 665),
+        ("Joystick", 148),
+        ("FollowPathConstraint", 165),
+    ] {
+        let found = lookup_schema(&SchemaQuery {
+            name: Some(name.into()),
+            search: None,
+            animatable: false,
+            bindable: false,
+        });
+        assert_eq!(found.types.len(), 1, "{name}");
+        assert_eq!(found.types[0].type_key, key, "{name}");
+    }
+    let elastic = lookup_schema(&SchemaQuery {
+        name: Some("ElasticInterpolator".into()),
+        search: None,
+        animatable: false,
+        bindable: false,
+    });
+    assert!(elastic.types[0].properties.iter().any(|property| property.name == "easing"));
 }
 
 #[test]

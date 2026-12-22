@@ -341,6 +341,7 @@ fn playback_pointer_keyboard_and_sheet() {
         .status()
         .unwrap()
         .success());
+    assert!(sheet_columns_differ(&sheet, 4), "timeline sheet frames stayed the same");
     let machine_sheet = dir.join("machine-sheet.png");
     assert!(Command::new(bin())
         .args([
@@ -421,6 +422,12 @@ fn draw_order_exports_and_import_keeps_authored_types() {
     assert!(types.contains(&48));
     assert!(types.contains(&49));
     assert!(types.contains(&50));
+    let schema = Command::new(bin())
+        .args(["schema", "BlendState1DInput", "--format=json"])
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&schema.stdout).unwrap();
+    assert_eq!(json["result"]["types"][0]["type_key"], 76);
 
     let machine = write_project(&dir.join("machine"), MACHINE);
     let machine_riv = dir.join("machine.riv");
@@ -487,4 +494,27 @@ fn keyed_draw_order_changes_the_played_frame() {
         .unwrap()
         .success());
     assert_ne!(fs::read(&before).unwrap(), fs::read(&after).unwrap());
+}
+
+fn sheet_columns_differ(path: &std::path::Path, columns: u32) -> bool {
+    let bytes = fs::read(path).unwrap();
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let mut reader = decoder.read_info().unwrap();
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).unwrap();
+    let width = info.width;
+    let height = info.height;
+    let stride = (width * 4) as usize;
+    let col_w = width / columns;
+    let mut hashes = Vec::new();
+    for index in 0..columns {
+        let mut column = Vec::new();
+        for y in 0..height {
+            let start = y as usize * stride + (index * col_w * 4) as usize;
+            let end = start + (col_w * 4) as usize;
+            column.extend_from_slice(&buf[start..end]);
+        }
+        hashes.push(column);
+    }
+    hashes.windows(2).any(|pair| pair[0] != pair[1])
 }

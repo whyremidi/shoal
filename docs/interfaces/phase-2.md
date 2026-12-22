@@ -18,6 +18,8 @@ Assets: `ImageAsset`, `FontAsset`, `FileAssetContents`. RML may also name an ass
 
 Animation for docs examples: `LinearAnimation`, `KeyedObject`, `KeyedProperty`, `KeyFrameDouble`. State machines, bones, and listeners are Phase 3.
 
+`shoal schema <Type> --format=json` lists each type named above.
+
 Unknown types and attributes stay warnings. They are not dropped silently.
 
 ## Name references

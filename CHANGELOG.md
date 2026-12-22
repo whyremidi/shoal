@@ -10,6 +10,7 @@ Phase 3.
 - Bones, skins, weights, meshes, joysticks, and IK, distance, transform, translation, scale, rotation, and follow-path constraints.
 - `drive` sends keyboard and gamepad input. A file with a state machine advances that machine when `time` or `sheet` names no animation.
 - Phase 1 starter export bytes and Phase 2 pointer `drive` stay the same.
+- `schema` lists the Phase 2 and Phase 3 type names.
 
 ## 0.2.0
 
