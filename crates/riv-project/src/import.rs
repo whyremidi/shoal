@@ -68,7 +68,8 @@ pub fn import_riv(project: &Path, riv_path: &Path) -> Result<ImportReport, Vec<D
         "original .riv bytes are preserved so unknown objects survive export",
     )];
     for object in &file.objects {
-        if !matches!(object.type_key, 1 | 3 | 7 | 18 | 20 | 23) {
+        let authored = type_name(object.type_key).is_some_and(crate::rml::authored_type);
+        if !authored {
             let label = type_name(object.type_key)
                 .map(str::to_string)
                 .unwrap_or_else(|| format!("type {}", object.type_key));

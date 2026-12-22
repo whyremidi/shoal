@@ -4,7 +4,8 @@
 
 Phase 3.
 
-- Cubic, elastic, hold, and linear timeline keys, plus work area, nested animation, and keyed `length` and `drawableFlags`.
+- Cubic, elastic, hold, and linear timeline keys, plus work area, nested animation, and keyed `length`, `drawableFlags`, and draw order.
+- Import reports authored Phase 2 and Phase 3 types as authored. Draw rules write the active target and placement.
 - State machines, inputs, layers, transitions, conditions, blends, listeners, and bool, number, trigger, align, and fire-event actions.
 - Bones, skins, weights, meshes, joysticks, and IK, distance, transform, translation, scale, rotation, and follow-path constraints.
 - `drive` sends keyboard and gamepad input. A file with a state machine advances that machine when `time` or `sheet` names no animation.

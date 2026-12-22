@@ -26,7 +26,10 @@ These attributes name another object. The compiler resolves the name to the artb
 | `font` | `TextStylePaint` | font asset file |
 | `asset` | `Image`, `PaintImage` | image asset file |
 | `artboard` | `NestedArtboard`, `PaintImage` | artboard name |
-| `target` | `TextFollowPathModifier`, `DrawTarget` | shape or drawable |
+| `target` | `TextFollowPathModifier`, `DrawTarget`, `DrawRules` | shape, drawable, or draw target |
+| `placement` | `DrawTarget` | `before` or `after` the target drawable |
+
+`DrawTarget` is a child of `DrawRules`. `DrawRules` `target` names the active `DrawTarget`.
 | `object` | `KeyedObject` | animated object |
 | `property` | `KeyedProperty` | property name such as `x`, `y`, `opacity`, `rotation` |
 

@@ -730,16 +730,30 @@ pub(crate) fn compile_child(
             set_name(&mut rules, node);
             rules.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
             remember(&mut rules, node, index, ctx);
+            let object_index = file.objects.len();
             file.objects.push(rules);
+            if let Some(name) = node.attrs.get("target") {
+                ctx.pending.push(Pending::Id { object: object_index, key: 121, name: name.clone(), node: node.clone() });
+            }
             for child in &node.children {
                 compile_child(child, index, next_index, file, ctx);
             }
         }
         "DrawTarget" => {
+            let index = *next_index;
             *next_index += 1;
             let mut target = RivObject::new(TYPE_DRAW_TARGET);
             set_name(&mut target, node);
             target.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+            if let Some(placement) = node.attrs.get("placement") {
+                let value = match placement.as_str() {
+                    "after" => 1,
+                    "before" => 0,
+                    other => other.parse().unwrap_or(0),
+                };
+                target.set(120, FieldKind::Uint, PropertyValue::Uint(value));
+            }
+            remember(&mut target, node, index, ctx);
             let object_index = file.objects.len();
             file.objects.push(target);
             if let Some(name) = node.attrs.get("target") {
@@ -1252,7 +1266,8 @@ pub(crate) fn property_key(name: &str) -> u16 {
         "width" => 7,
         "height" => 8,
         "length" => 89,
-        "drawableFlags" | "drawOrder" => 129,
+        "drawableFlags" => 129,
+        "drawTargetId" | "drawOrder" => 121,
         other => other.parse().unwrap_or(13),
     }
 }

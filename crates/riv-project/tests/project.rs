@@ -221,8 +221,8 @@ fn import_preserves_unknown_objects_and_reports_them() {
         .filter(|d| d.code == "import.unauthored")
         .map(|d| d.message.clone())
         .collect();
-    assert!(warnings.iter().any(|message| message.contains("Stroke")));
-    assert!(warnings.iter().any(|message| message.contains("TrimPath")));
+    assert!(warnings.iter().all(|message| !message.contains("Stroke")));
+    assert!(warnings.iter().all(|message| !message.contains("TrimPath")));
     assert!(warnings.iter().any(|message| message.contains("type 94")));
 
     let compiled = compile_project(&project);

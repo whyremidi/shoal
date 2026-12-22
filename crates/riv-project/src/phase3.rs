@@ -112,6 +112,23 @@ pub fn compile_animation(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
             keyed_property.set(53, FieldKind::Uint, PropertyValue::Uint(key as u64));
             file.objects.push(keyed_property);
             for frame in &property.children {
+                if frame.name == "KeyFrameId" {
+                    let mut keyframe = RivObject::new(50);
+                    keyframe.set(67, FieldKind::Uint, PropertyValue::Uint(parse_f32(frame, "frame", 0.0, ctx.diagnostics) as u64));
+                    keyframe.set(68, FieldKind::Uint, PropertyValue::Uint(0));
+                    keyframe.set(69, FieldKind::Uint, PropertyValue::Uint(u32::MAX as u64));
+                    let object_index = file.objects.len();
+                    file.objects.push(keyframe);
+                    if let Some(name) = frame.attrs.get("value") {
+                        ctx.pending.push(Pending::Id {
+                            object: object_index,
+                            key: 122,
+                            name: name.clone(),
+                            node: frame.clone(),
+                        });
+                    }
+                    continue;
+                }
                 if frame.name != "KeyFrameDouble" {
                     continue;
                 }

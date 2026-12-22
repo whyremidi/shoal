@@ -366,3 +366,125 @@ fn playback_pointer_keyboard_and_sheet() {
         .success());
     assert!(fs::metadata(&rig_png).unwrap().len() > 100);
 }
+
+const DRAW_ORDER: &str = r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Back" x="200" y="200">
+      <Rectangle width="180" height="180"/>
+      <Fill><SolidColor colorValue="FF3366FF"/></Fill>
+      <DrawRules name="Order" target="OnTop">
+        <DrawTarget name="Behind" target="Front" placement="before"/>
+        <DrawTarget name="OnTop" target="Front" placement="after"/>
+      </DrawRules>
+    </Shape>
+    <Shape name="Front" x="200" y="200">
+      <Rectangle width="180" height="180"/>
+      <Fill><SolidColor colorValue="FFFF5533"/></Fill>
+    </Shape>
+    <LinearAnimation name="swap" fps="60" duration="30" loop="oneshot">
+      <KeyedObject object="Order">
+        <KeyedProperty property="drawTargetId">
+          <KeyFrameId frame="0" value="Behind"/>
+          <KeyFrameId frame="30" value="OnTop"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>
+"#;
+
+#[test]
+fn draw_order_exports_and_import_keeps_authored_types() {
+    let dir = temp_dir("order");
+    let project = write_project(&dir, DRAW_ORDER);
+    let verify = Command::new(bin())
+        .args(["verify", project.to_str().unwrap(), "--format=json"])
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&verify.stdout).unwrap();
+    assert_eq!(json["ok"], true, "{}", String::from_utf8_lossy(&verify.stdout));
+    let warnings = json["diagnostics"].as_array().unwrap();
+    assert!(warnings.iter().all(|item| item["severity"] != "warning"), "{warnings:?}");
+    let riv = dir.join("order.riv");
+    export_ok(&project, &riv);
+    let inspect = Command::new(bin())
+        .args(["inspect", project.to_str().unwrap(), "--format=json"])
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&inspect.stdout).unwrap();
+    let types: Vec<u64> = json["result"]["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|object| object["type_key"].as_u64().unwrap())
+        .collect();
+    assert!(types.contains(&48));
+    assert!(types.contains(&49));
+    assert!(types.contains(&50));
+
+    let machine = write_project(&dir.join("machine"), MACHINE);
+    let machine_riv = dir.join("machine.riv");
+    export_ok(&machine, &machine_riv);
+    let imported = dir.join("imported");
+    let import = Command::new(bin())
+        .args(["import", machine_riv.to_str().unwrap(), "--project", imported.to_str().unwrap(), "--format=json"])
+        .output()
+        .unwrap();
+    assert!(import.status.success(), "{}", String::from_utf8_lossy(&import.stderr));
+    let report: serde_json::Value = serde_json::from_slice(&import.stdout).unwrap();
+    let diagnostics = report["diagnostics"].as_array().cloned().unwrap_or_default();
+    assert!(
+        diagnostics.iter().all(|item| {
+            let message = item["message"].as_str().unwrap_or("");
+            !message.contains("StateMachine") && !message.contains("Listener")
+        }),
+        "{diagnostics:?}"
+    );
+    let reexport = dir.join("reexport.riv");
+    export_ok(&imported, &reexport);
+    assert_eq!(fs::read(&machine_riv).unwrap(), fs::read(&reexport).unwrap());
+}
+
+#[test]
+fn keyed_draw_order_changes_the_played_frame() {
+    if !riv_player::Player::runtime_linked() {
+        eprintln!("skipping playback: MIT runtime is not linked");
+        return;
+    }
+    let dir = temp_dir("order-play");
+    let project = write_project(&dir, DRAW_ORDER);
+    let script = dir.join("drive.txt");
+    let before = dir.join("before.png");
+    let after = dir.join("after.png");
+    fs::write(&script, "time 0\n").unwrap();
+    assert!(Command::new(bin())
+        .args([
+            "drive",
+            project.to_str().unwrap(),
+            "--script",
+            script.to_str().unwrap(),
+            "--animation",
+            "swap",
+            "--output",
+            before.to_str().unwrap(),
+        ])
+        .status()
+        .unwrap()
+        .success());
+    fs::write(&script, "time 0.5\n").unwrap();
+    assert!(Command::new(bin())
+        .args([
+            "drive",
+            project.to_str().unwrap(),
+            "--script",
+            script.to_str().unwrap(),
+            "--animation",
+            "swap",
+            "--output",
+            after.to_str().unwrap(),
+        ])
+        .status()
+        .unwrap()
+        .success());
+    assert_ne!(fs::read(&before).unwrap(), fs::read(&after).unwrap());
+}

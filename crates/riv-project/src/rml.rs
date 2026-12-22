@@ -68,6 +68,7 @@ const KNOWN_TYPES: &[&str] = &[
     "KeyedObject",
     "KeyedProperty",
     "KeyFrameDouble",
+    "KeyFrameId",
     "CubicInterpolator",
     "CubicValueInterpolator",
     "ElasticInterpolator",
@@ -120,6 +121,10 @@ const KNOWN_TYPES: &[&str] = &[
     "Event",
     "FocusData",
 ];
+
+pub fn authored_type(name: &str) -> bool {
+    KNOWN_TYPES.contains(&name)
+}
 
 pub fn parse_project_rml(project: &Path) -> ParsedScene {
     let mut files = Vec::new();
@@ -304,7 +309,9 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("DashPath", "offset")
             | ("Dash", "length")
             | ("Feather", "strength" | "offsetX" | "offsetY" | "inner")
+            | ("DrawRules", "target")
             | ("DrawTarget", "target" | "placement")
+            | ("KeyFrameId", "frame" | "value")
             | ("NestedArtboard", "artboard" | "width" | "height")
             | ("Image", "asset" | "originX" | "originY" | "embed")
             | ("NSlicer", "asset")

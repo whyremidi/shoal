@@ -4,7 +4,7 @@ These types are the Phase 3 contract. Phase 1 and Phase 2 commands, JSON, projec
 
 ## RML types
 
-Timelines add `CubicInterpolator`, `CubicValueInterpolator`, and `ElasticInterpolator`. A `KeyFrameDouble` may set `interpolation` to `hold`, `linear`, `cubic`, or `elastic`, and may name an interpolator with `interpolator`. A `LinearAnimation` may set `workStart`, `workEnd`, and `enableWorkArea`.
+Timelines add `CubicInterpolator`, `CubicValueInterpolator`, `ElasticInterpolator`, and `KeyFrameId`. A `KeyFrameDouble` may set `interpolation` to `hold`, `linear`, `cubic`, or `elastic`, and may name an interpolator with `interpolator`. A `KeyFrameId` names a draw target in `value` and holds that id. A `LinearAnimation` may set `workStart`, `workEnd`, and `enableWorkArea`.
 
 State machines: `StateMachine`, `StateMachineNumber`, `StateMachineBool`, `StateMachineTrigger`, `StateMachineLayer`, `EntryState`, `AnyState`, `ExitState`, `AnimationState`, `BlendState1DInput`, `BlendAnimation1D`, `BlendStateDirect`, `BlendAnimationDirect`, `StateTransition`, `TransitionBoolCondition`, `TransitionNumberCondition`, `TransitionTriggerCondition`.
 
@@ -38,7 +38,7 @@ State machine inputs use the order they are written. Layer states use the order 
 
 ## Keyed properties
 
-Phase 2 names stay: `x`, `y`, `rotation`, `scaleX`, `scaleY`, `opacity`, `width`, `height`. Phase 3 also keys `length` and `drawableFlags`.
+Phase 2 names stay: `x`, `y`, `rotation`, `scaleX`, `scaleY`, `opacity`, `width`, `height`. Phase 3 also keys `length`, `drawableFlags`, and `drawTargetId`. `drawOrder` is the same keyed property as `drawTargetId`.
 
 ## Interpolation
 

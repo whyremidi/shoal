@@ -114,6 +114,11 @@ fn phase2_types() -> Vec<SchemaType> {
             prop("enableWorkArea", 62, "bool", false, false),
         ]),
         ty("NestedArtboard", 92, vec![prop("artboard", 197, "string", false, false)]),
+        ty("DrawRules", 49, vec![prop("drawTargetId", 121, "id", true, false)]),
+        ty("DrawTarget", 48, vec![
+            prop("drawableId", 119, "id", false, false),
+            prop("placementValue", 120, "uint", false, false),
+        ]),
     ]
 }
 
@@ -153,6 +158,7 @@ fn phase3_types() -> Vec<SchemaType> {
         ]),
         ty("Mesh", 109, vec![prop("triangles", 223, "bytes", false, false)]),
         ty("IKConstraint", 81, vec![prop("strength", 172, "float", true, true)]),
+        ty("KeyFrameId", 50, vec![prop("value", 122, "id", false, false)]),
     ]
 }
 
