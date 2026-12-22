@@ -238,9 +238,45 @@ const REQUIRED_SCHEMA_ROWS: &[(&str, u64)] = &[
     ("DataConverterTrigger", 504),
     ("DataConverterGroup", 499),
     ("DataConverterGroupItem", 498),
+    ("StringTemplateArgument", 156),
+    ("StringTemplateArgumentString", 157),
+    ("StringTemplateArgumentNumber", 176),
+    ("FormulaToken", 537),
+    ("FormulaTokenArgumentSeparator", 538),
+    ("FormulaTokenParenthesis", 539),
+    ("FormulaTokenParenthesisClose", 540),
+    ("FormulaTokenOperation", 541),
+    ("FormulaTokenFunction", 542),
+    ("FormulaTokenValue", 543),
+    ("FormulaTokenParenthesisOpen", 544),
+    ("FormulaTokenInput", 545),
+    ("BindableProperty", 9),
+    ("BindablePropertyString", 471),
+    ("BindablePropertyBoolean", 472),
+    ("BindablePropertyNumber", 473),
+    ("BindablePropertyEnum", 474),
+    ("BindablePropertyColor", 475),
+    ("BindablePropertyTrigger", 503),
+    ("BindablePropertyInteger", 567),
+    ("BindablePropertyAsset", 588),
+    ("BindablePropertyList", 590),
+    ("BindablePropertyId", 596),
+    ("BindablePropertyArtboard", 597),
+    ("BindablePropertyViewModel", 662),
     ("ListenerInputTypeViewModel", 660),
     ("ListenerViewModelChange", 487),
     ("TransitionViewModelCondition", 482),
+    ("TransitionPropertyViewModelComparator", 479),
+    ("TransitionValueBooleanComparator", 481),
+    ("TransitionValueColorComparator", 483),
+    ("TransitionValueNumberComparator", 484),
+    ("TransitionValueEnumComparator", 485),
+    ("TransitionValueStringComparator", 486),
+    ("TransitionValueTriggerComparator", 505),
+    ("TransitionValueAssetComparator", 602),
+    ("TransitionValueArtboardComparator", 630),
+    ("TransitionPropertyComponentComparator", 667),
+    ("TransitionFocusCondition", 1038),
     ("AudioAsset", 406),
     ("BlobAsset", 649),
     ("Event", 128),
@@ -257,6 +293,13 @@ const REQUIRED_SCHEMA_ROWS: &[(&str, u64)] = &[
 
 const REQUIRED_PROPERTY_KEYS: &[(&str, &str, u64, &str)] = &[
     ("Artboard", "viewModel", 583, "id"),
+    ("Artboard", "style", 494, "id"),
+    ("Artboard", "clip", 196, "bool"),
+    ("Artboard", "fractionalWidth", 706, "float"),
+    ("Artboard", "fractionalHeight", 707, "float"),
+    ("NestedArtboard", "isStateful", 1014, "bool"),
+    ("NestedArtboardLayout", "isStateful", 1014, "bool"),
+    ("NestedArtboardLeaf", "isStateful", 1014, "bool"),
     ("LayoutComponent", "clip", 196, "bool"),
     ("LayoutComponent", "width", 7, "float"),
     ("LayoutComponent", "height", 8, "float"),
@@ -277,6 +320,33 @@ const REQUIRED_PROPERTY_KEYS: &[(&str, &str, u64, &str)] = &[
     ("ScrollConstraint", "scrollOffsetY", 760, "float"),
     ("ViewModel", "name", 557, "string"),
     ("ViewModel", "viewModelType", 981, "uint"),
+    ("ViewModelPropertyNumber", "componentProps", 957, "uint"),
+    ("StringTemplateArgument", "name", 481, "string"),
+    (
+        "StringTemplateArgumentString",
+        "propertyValue",
+        482,
+        "string",
+    ),
+    (
+        "StringTemplateArgumentNumber",
+        "propertyValue",
+        483,
+        "float",
+    ),
+    ("FormulaTokenValue", "operationValue", 777, "float"),
+    ("FormulaTokenOperation", "operationType", 775, "uint"),
+    ("FormulaTokenFunction", "functionType", 776, "uint"),
+    ("DataConverterFormula", "randomMode", 887, "uint"),
+    ("TransitionViewModelCondition", "opValue", 650, "uint"),
+    ("TransitionValueNumberComparator", "value", 652, "float"),
+    (
+        "TransitionPropertyComponentComparator",
+        "objectId",
+        977,
+        "id",
+    ),
+    ("BindablePropertyNumber", "propertyValue", 636, "float"),
     ("ViewModelInstance", "viewModel", 566, "id"),
     ("ViewModelInstanceNumber", "propertyValue", 575, "float"),
     ("ViewModelInstanceString", "propertyValue", 561, "string"),
@@ -296,6 +366,7 @@ const REQUIRED_PROPERTY_KEYS: &[(&str, &str, u64, &str)] = &[
     ("FocusData", "canFocus", 953, "bool"),
     ("FocusData", "canTouch", 954, "bool"),
     ("FocusData", "canTraverse", 955, "bool"),
+    ("FocusData", "edgeBehavior", 956, "uint"),
     ("SemanticInput", "actionType", 1010, "uint"),
 ];
 
@@ -395,6 +466,73 @@ fn phase4_schema_rows_and_type_keys_are_listed() {
         );
     }
     assert!(doc.contains("`FocusData` stays type key 653"));
+    assert!(doc.contains("`NestedArtboard` stays type key 92"));
+}
+
+#[test]
+fn phase4_revised_contract_freezes_review_rows() {
+    let doc = contract();
+    let schema = section(&doc, "## `schema`");
+    assert!(schema.contains(
+        "Lookups of `Artboard`, `NestedArtboard`, and `FocusData` return the earlier row plus the Phase 4 properties named below"
+    ));
+    assert!(schema.contains("Every other Phase 1, Phase 2, and Phase 3 lookup stays unchanged"));
+    assert!(schema.contains("| `Artboard` | Phase 1 | `style` 494, `clip` 196, `fractionalWidth` 706, `fractionalHeight` 707, `viewModel` 583 |"));
+    assert!(schema.contains("| `NestedArtboard` | Phase 2 | `isStateful` 1014 |"));
+    assert!(schema.contains(
+        "| `FocusData` | Phase 3 | `canTouch` 954, `canTraverse` 955, `edgeBehavior` 956 |"
+    ));
+    assert!(schema.contains("`FocusData` keeps `canFocus` 953"));
+
+    let data = section(&doc, "### Data binding");
+    assert!(data.contains("A stateful component is a nested artboard with `isStateful` true"));
+    assert!(data.contains("`componentProps` key 957"));
+    assert!(data.contains("`StringTemplateArgument` 156"));
+    assert!(data.contains("`StringTemplateArgumentString` 157"));
+    assert!(data.contains("`StringTemplateArgumentNumber` 176"));
+    for (name, key) in [
+        ("FormulaToken", 537),
+        ("FormulaTokenArgumentSeparator", 538),
+        ("FormulaTokenParenthesis", 539),
+        ("FormulaTokenParenthesisClose", 540),
+        ("FormulaTokenOperation", 541),
+        ("FormulaTokenFunction", 542),
+        ("FormulaTokenValue", 543),
+        ("FormulaTokenParenthesisOpen", 544),
+        ("FormulaTokenInput", 545),
+    ] {
+        assert!(
+            data.contains(&format!("| `{name}` | {key} |")),
+            "formula token row missing {name} {key}"
+        );
+    }
+    assert!(data
+        .contains("An authored `ListenerViewModelChange` writes a typed bindable property child"));
+    assert!(data.contains("`BindablePropertyNumber` 473"));
+    assert!(data.contains("`TransitionPropertyViewModelComparator` 479"));
+    assert!(data.contains("`TransitionValueNumberComparator` 484"));
+    assert!(data.contains("`TransitionValueBooleanComparator` 481"));
+    assert!(data.contains("`TransitionValueStringComparator` 486"));
+    assert!(data.contains("`TransitionValueColorComparator` 483"));
+    assert!(data.contains("`TransitionValueEnumComparator` 485"));
+    assert!(data.contains("`TransitionValueTriggerComparator` 505"));
+    assert!(data.contains("`TransitionValueAssetComparator` 602"));
+    assert!(data.contains("`TransitionValueArtboardComparator` 630"));
+
+    let a11y = section(&doc, "### Accessibility and focus");
+    assert!(a11y.contains("`TransitionFocusCondition` type key 1038"));
+    assert!(a11y.contains("`TransitionPropertyComponentComparator` 667"));
+
+    let rows = schema_type_rows(&doc);
+    assert_eq!(rows.get("TransitionFocusCondition"), Some(&1038));
+    assert_eq!(
+        rows.get("TransitionPropertyViewModelComparator"),
+        Some(&479)
+    );
+    assert_eq!(rows.get("FormulaToken"), Some(&537));
+    assert_eq!(rows.get("FormulaTokenInput"), Some(&545));
+    assert_eq!(rows.get("StringTemplateArgument"), Some(&156));
+    assert_eq!(rows.get("BindablePropertyNumber"), Some(&473));
 }
 
 #[test]
