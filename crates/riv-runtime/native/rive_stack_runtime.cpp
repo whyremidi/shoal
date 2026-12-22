@@ -133,7 +133,52 @@ public:
         {
             candidates.push_back(root / named);
             candidates.push_back(root / "assets" / named);
+            if (named.find('.') == std::string::npos)
+            {
+                for (const char* extension : {".wav", ".mp3", ".flac", ".blob"})
+                {
+                    candidates.push_back(root / (named + extension));
+                    candidates.push_back(root / "assets" / (named + extension));
+                }
+            }
         }
+        auto matches_asset = [&](const std::string& filename) {
+            if (filename == unique || (!named.empty() && filename == named))
+            {
+                return true;
+            }
+            if (named.empty())
+            {
+                return false;
+            }
+            auto dot = filename.rfind('.');
+            if (dot == std::string::npos || dot == 0)
+            {
+                return false;
+            }
+            return filename.substr(0, dot) == named;
+        };
+        auto add_directory_matches = [&](const std::filesystem::path& dir) {
+            std::error_code scan_error;
+            if (!std::filesystem::is_directory(dir, scan_error))
+            {
+                return;
+            }
+            for (const auto& entry : std::filesystem::directory_iterator(dir, scan_error))
+            {
+                if (!entry.is_regular_file(scan_error))
+                {
+                    continue;
+                }
+                auto filename = entry.path().filename().string();
+                if (matches_asset(filename))
+                {
+                    candidates.push_back(entry.path());
+                }
+            }
+        };
+        add_directory_matches(root);
+        add_directory_matches(root / "assets");
         std::error_code error;
         if (std::filesystem::is_directory(root, error))
         {
@@ -151,6 +196,7 @@ public:
                     {
                         candidates.push_back(entry.path() / named);
                     }
+                    add_directory_matches(entry.path());
                 }
             }
         }

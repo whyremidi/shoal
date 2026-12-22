@@ -292,7 +292,13 @@ fn collect_assets(nodes: &[RmlNode], ctx: &mut Ctx, file: &mut RivFile) {
             AssetKind::Image => TYPE_IMAGE_ASSET,
         };
         let mut asset = RivObject::new(type_key);
-        let asset_name = declared_name(&declarations, &name).unwrap_or_else(|| loaded.name.clone());
+        let display_name = declared_name(&declarations, &name);
+        let asset_name = referenced_file_asset_name(
+            kind,
+            embed,
+            display_name.as_deref(),
+            &loaded.name,
+        );
         asset.set(
             PROP_ASSET_NAME,
             FieldKind::Bytes,
@@ -321,6 +327,30 @@ fn collect_assets(nodes: &[RmlNode], ctx: &mut Ctx, file: &mut RivFile) {
                 bytes: loaded.bytes,
             },
         );
+    }
+}
+
+/// Referenced audio and blobs omit bytes, so the stored name must still lead
+/// the loader to the source file. A display name that is the file name or its
+/// stem stays. Any other display name is replaced with the source file name.
+fn referenced_file_asset_name(
+    kind: AssetKind,
+    embed: bool,
+    display_name: Option<&str>,
+    file_name: &str,
+) -> String {
+    let display = display_name.unwrap_or(file_name);
+    if embed || (kind != AssetKind::Audio && kind != AssetKind::Blob) {
+        return display.to_string();
+    }
+    let stem = Path::new(file_name)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or(file_name);
+    if display == file_name || display == stem {
+        display.to_string()
+    } else {
+        file_name.to_string()
     }
 }
 

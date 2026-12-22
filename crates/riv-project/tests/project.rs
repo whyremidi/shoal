@@ -488,3 +488,92 @@ fn rtl_and_fallback_text_compile() {
         assert!(compiled.file.objects.iter().any(|o| o.type_key == 134));
     }
 }
+
+#[test]
+fn open_url_self_writes_runtime_self_target() {
+    let dir = temp_project();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="64" height="64">
+    <OpenUrlEvent name="Docs" url="https://example.invalid/shoal" target="self"/>
+    <OpenUrlEvent name="Here" url="https://example.invalid/here" target="_self"/>
+    <OpenUrlEvent name="Blank" url="https://example.invalid/blank" target="blank"/>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled.diagnostics.iter().all(|d| !d.is_error()), "{:?}", compiled.diagnostics);
+    let target = |name: &str| {
+        compiled
+            .file
+            .objects
+            .iter()
+            .find(|object| object.type_key == 131 && object.name() == Some(name))
+            .and_then(|object| object.property(249))
+            .and_then(|property| property.value.as_uint())
+    };
+    assert_eq!(target("Docs"), Some(2));
+    assert_eq!(target("Here"), Some(2));
+    assert_eq!(target("Blank"), Some(0));
+}
+
+#[test]
+fn referenced_audio_keeps_display_name_when_it_matches_the_file_stem() {
+    let dir = temp_project();
+    fs::create_dir_all(dir.join("assets")).unwrap();
+    fs::write(dir.join("assets/beep.wav"), b"RIFF").unwrap();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <AudioAsset name="beep" asset="beep.wav" embed="false"/>
+  <Artboard name="Main" width="64" height="64"/>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled.diagnostics.iter().all(|d| !d.is_error()), "{:?}", compiled.diagnostics);
+    let audio = compiled
+        .file
+        .objects
+        .iter()
+        .find(|object| object.type_key == 406)
+        .expect("referenced audio asset");
+    let audio_name = audio
+        .property(203)
+        .and_then(|property| property.value.as_str());
+    assert_eq!(audio_name, Some("beep"));
+    assert!(!compiled.file.objects.iter().any(|object| object.type_key == 106));
+}
+
+#[test]
+fn referenced_blob_writes_the_source_file_name_when_the_display_name_differs() {
+    let dir = temp_project();
+    fs::create_dir_all(dir.join("assets")).unwrap();
+    fs::write(dir.join("assets/mark.bin"), b"blob").unwrap();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <BlobAsset name="Logo" asset="mark.bin" embed="false"/>
+  <Artboard name="Main" width="64" height="64"/>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(compiled.diagnostics.iter().all(|d| !d.is_error()), "{:?}", compiled.diagnostics);
+    let blob = compiled
+        .file
+        .objects
+        .iter()
+        .find(|object| object.type_key == 649)
+        .expect("referenced blob asset");
+    let blob_name = blob
+        .property(203)
+        .and_then(|property| property.value.as_str());
+    assert_eq!(blob_name, Some("mark.bin"));
+    assert!(!compiled.file.objects.iter().any(|object| object.type_key == 106));
+}

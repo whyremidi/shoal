@@ -151,8 +151,10 @@ fn compile_event(
                 PropertyValue::Bytes(url.clone().into_bytes()),
             );
         }
+        // Runtime targets: blank 0, parent 1, self 2.
         let target = match node.attrs.get("target").map(String::as_str) {
-            Some("self") | Some("_self") => 1,
+            Some("self") | Some("_self") => 2,
+            Some("parent") | Some("_parent") => 1,
             _ => 0,
         };
         event.set(
