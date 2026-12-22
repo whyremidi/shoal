@@ -1,0 +1,13 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="200">
+    <NestedArtboard name="Badge" x="200" y="100" artboard="Label"/>
+  </Artboard>
+  <Artboard name="Label" width="240" height="80">
+    <Text name="Title" x="16" y="16" width="208" height="48">
+      <TextValueRun name="Caption" text="Hello" style="Body"/>
+      <TextStylePaint name="Body" font="Inter.ttf" fontSize="32">
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </TextStylePaint>
+    </Text>
+  </Artboard>
+</Rive>

@@ -1,0 +1,70 @@
+<Rive version="1" kind="fragment">
+  <ViewModel name="Meter">
+    <ViewModelPropertyNumber name="amount"/>
+    <ViewModelPropertyString name="label"/>
+    <ViewModelPropertyBoolean name="on"/>
+    <ViewModelPropertyColor name="paint"/>
+    <ViewModelPropertyList name="items"/>
+    <ViewModelPropertyTrigger name="pulse"/>
+    <ViewModelInstance name="Default">
+      <ViewModelInstanceNumber name="amount" propertyValue="12.5"/>
+      <ViewModelInstanceString name="label" propertyValue="  shoal  "/>
+      <ViewModelInstanceBoolean name="on" propertyValue="false"/>
+      <ViewModelInstanceColor name="paint" propertyValue="FF3366FF"/>
+      <ViewModelInstanceList name="items"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <ViewModel name="Item">
+    <ViewModelPropertyString name="title"/>
+    <ViewModelInstance name="Default">
+      <ViewModelInstanceString name="title" propertyValue="Item"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <DataConverterStringPad name="pad" length="4" text="0" padType="start"/>
+  <DataConverterStringTrim name="trim" trimType="all"/>
+  <DataConverterToString name="toString" decimals="2" colorFormat="%R%G%B"/>
+  <DataConverterStringRemoveZeros name="trailingZeros"/>
+  <DataConverterStringTemplate name="template">
+    <StringTemplateArgumentString name="who" propertyValue="Shoal"/>
+    <StringTemplateArgumentNumber name="count" propertyValue="3"/>
+  </DataConverterStringTemplate>
+  <DataConverterRounder name="round" decimals="1"/>
+  <DataConverterOperation name="calculate" operationType="add">
+    <DataConverterOperationValue operationValue="2"/>
+  </DataConverterOperation>
+  <DataConverterRangeMapper name="rangeMap" minInput="0" maxInput="100" minOutput="0" maxOutput="1"/>
+  <DataConverterInterpolator name="numberInterp" duration="0.2"/>
+  <DataConverterFormula name="formula" randomMode="once">
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="add"/>
+    <FormulaTokenValue operationValue="1"/>
+  </DataConverterFormula>
+  <DataConverterToNumber name="toNumber"/>
+  <DataConverterBooleanNegate name="toggle"/>
+  <DataConverterNumberToList name="numberToList" viewModel="Item"/>
+  <DataConverterListToLength name="listToLength"/>
+  <DataConverterInterpolator name="colorInterp" duration="0.2"/>
+  <DataConverterTrigger name="triggerConv"/>
+  <DataConverterGroup name="chain">
+    <DataConverterGroupItem converter="round"/>
+    <DataConverterGroupItem converter="toString"/>
+  </DataConverterGroup>
+  <Artboard name="Main" width="400" height="200" viewModel="Meter">
+    <Shape name="Bar" x="200" y="80">
+      <Rectangle name="BarPath" width="40" height="40">
+        <DataBind property="width" path="amount" converter="rangeMap"/>
+      </Rectangle>
+      <Fill>
+        <SolidColor name="Paint" colorValue="FF3366FF">
+          <DataBind property="colorValue" path="paint" converter="colorInterp"/>
+        </SolidColor>
+      </Fill>
+    </Shape>
+    <Shape name="PadTarget" x="80" y="150">
+      <Rectangle width="20" height="20"/>
+      <Fill>
+        <SolidColor colorValue="FFFFFFFF"/>
+      </Fill>
+    </Shape>
+  </Artboard>
+</Rive>
