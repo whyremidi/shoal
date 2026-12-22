@@ -10,7 +10,17 @@ Type keys and property keys below come from the MIT generated headers. Tracks co
 
 `shoal schema` keeps the Phase 1 JSON: `result.types` is an array of `{ "name", "type_key", "properties" }`. Each property is `{ "name", "key", "kind", "animatable", "bindable" }`. `--search`, `--animatable`, and `--bindable` keep working. An unknown name still returns an empty `types` array with exit 0.
 
-Phase 4 adds the rows in this file. A lookup of a Phase 1, Phase 2, or Phase 3 type still returns the same row. `schema Shape --bindable` still lists bindable shape properties. After Phase 4, layout, view-model, audio, event, focus, and semantic types listed here are authorable names.
+Phase 4 adds the rows in this file. Lookups of `Artboard`, `NestedArtboard`, and `FocusData` return the earlier row plus the Phase 4 properties named below. Every other Phase 1, Phase 2, and Phase 3 lookup stays unchanged, including `schema Shape --bindable`. After Phase 4, layout, view-model, audio, event, focus, and semantic types listed here are authorable names.
+
+These earlier rows gain Phase 4 properties:
+
+| Type | Earlier phase | Added properties |
+| --- | --- | --- |
+| `Artboard` | Phase 1 | `style` 494, `clip` 196, `fractionalWidth` 706, `fractionalHeight` 707, `viewModel` 583 |
+| `NestedArtboard` | Phase 2 | `isStateful` 1014 |
+| `FocusData` | Phase 3 | `canTouch` 954, `canTraverse` 955, `edgeBehavior` 956 |
+
+`FocusData` keeps `canFocus` 953. `Artboard` width and height stay the Phase 1 properties. A shape, text, or image participates in a parent layout through a `LayoutParticipant` child. Those earlier rows do not gain layout properties. A lookup that names none of `Artboard`, `NestedArtboard`, or `FocusData` returns the same row it returned before Phase 4.
 
 Unknown types and attributes stay warnings. They are not dropped silently. A Phase 3 project that names none of these types still verifies.
 
@@ -30,7 +40,7 @@ An `Artboard` is a layout container. It may name its style with `style`. A `Layo
 
 Component leaves: `NestedArtboardLayout`, `NestedArtboardLeaf`, `ArtboardComponentList`, `ArtboardComponentListOverride`, `ArtboardListMapRule`, `ForegroundLayoutDrawable`.
 
-A nested artboard in layout mode is `NestedArtboardLayout` and uses `instanceWidth`, `instanceHeight`, and the matching scale types. A leaf uses `fit` (`fill`, `contain`, `cover`, `fitWidth`, `fitHeight`, `none`, `scaleDown`, `layout`) and `fitToLayoutParent`. Fit mode `layout` is the runtime layout fit. An artboard list is `ArtboardComponentList` and names its list with `listSource`. `ArtboardListMapRule` maps a view model to an artboard. `ListPath` names its list with `listSource`.
+A nested artboard in layout mode is `NestedArtboardLayout` and uses `instanceWidth`, `instanceHeight`, and the matching scale types. A leaf uses `fit` (`fill`, `contain`, `cover`, `fitWidth`, `fitHeight`, `none`, `scaleDown`, `layout`) and `fitToLayoutParent`. Fit mode `layout` is the runtime layout fit. `NestedArtboard`, `NestedArtboardLayout`, and `NestedArtboardLeaf` share `isStateful` key 1014. An artboard list is `ArtboardComponentList` and names its list with `listSource`. `ArtboardListMapRule` maps a view model to an artboard. `ListPath` names its list with `listSource`.
 
 Scrolling: `ScrollConstraint`, `ScrollBarConstraint`, `ScrollPhysics`, `ClampedScrollPhysics`, `ElasticScrollPhysics`, `DraggableConstraint`. A scroll constraint uses `scrollOffsetX`, `scrollOffsetY`, `scrollPercentX`, `scrollPercentY`, `snap`, `physics`, `virtualize`, `infinite`, and `interactive`. A scroll bar names its constraint with `scrollConstraint`.
 
@@ -46,19 +56,39 @@ Enums: `DataEnum`, `DataEnumCustom`, `DataEnumValue`.
 
 An `Artboard` names its view model with `viewModel`. A `ViewModel` may set `viewModelType` to `global`. A global view model is not bound to one artboard. Bindings to it are relative. A `ViewModelInstance` names its view model with `viewModel`. Property and instance `name` is the bind path segment. Instance values use `propertyValue`, except a trigger, which fires and stores no durable value. An enum property names its enum with `enum`. A nested view-model property names the nested model with `viewModel`. A list item names `viewModel` and `viewModelInstance`.
 
+A stateful component is a nested artboard with `isStateful` true. The nested artboard keeps its own view-model instance. Authoring may place a `ViewModelInstance` child on that nested artboard. Exposed inputs and outputs live on the source artboard's view-model properties. `componentProps` key 957 stores that direction in bits 0 and 1: `none` 0, `input` 1, `output` 2, `both` 3.
+
 Binds: `DataBind`, `DataBindContext`, `DataBindPath`. A bind names the target property with `property`, the source path with `path`, and an optional converter with `converter`. `direction` is `toTarget`, `toSource`, or `twoWay`. `twoWay` may set `prefer` to `source` or `target`. `once` applies the value a single time. `relative` searches by property name from the closest view model. An absolute bind follows the authored path. `DataBindPath` stores that path and `isRelative`.
 
 Property groups: `CustomPropertyGroup`, `CustomPropertyNumber`, `CustomPropertyString`, `CustomPropertyBoolean`, `CustomPropertyColor`, `CustomPropertyTrigger`, `CustomPropertyEnum`. A group sits on an artboard object. Its children are local values that can be keyed and bound.
 
 Converters, except script converters: `DataConverterStringPad`, `DataConverterStringTrim`, `DataConverterToString`, `DataConverterStringRemoveZeros`, `DataConverterStringTemplate`, `DataConverterRounder`, `DataConverterOperation`, `DataConverterOperationValue`, `DataConverterRangeMapper`, `DataConverterInterpolator`, `DataConverterFormula`, `DataConverterToNumber`, `DataConverterBooleanNegate`, `DataConverterNumberToList`, `DataConverterListToLength`, `DataConverterTrigger`, `DataConverterGroup`, `DataConverterGroupItem`.
 
-Pad uses `length`, `text`, and `padType` (`start`, `end`). Trim uses `trimType` (`start`, `end`, `all`). Convert to string uses `decimals` and `colorFormat`. Round uses `decimals`. Calculate uses `operationType` and an operation value. Range map uses `minInput`, `maxInput`, `minOutput`, `maxOutput`, clamp, reverse, and modulo flags, plus `interpolator`. Interpolator uses `duration` and `interpolator`. Formula uses formula tokens and `randomMode` (`once`, `sourceChange`, `always`). Number to list names `viewModel`. A converter group runs its items in authored order.
+Pad uses `length`, `text`, and `padType` (`start`, `end`). Trim uses `trimType` (`start`, `end`, `all`). Convert to string uses `decimals` and `colorFormat`. Round uses `decimals`. Calculate uses `operationType` and an operation value. Range map uses `minInput`, `maxInput`, `minOutput`, `maxOutput`, clamp, reverse, and modulo flags, plus `interpolator`. Interpolator uses `duration` and `interpolator`. Number to list names `viewModel`. A converter group runs its items in authored order.
 
-Listeners and conditions: `ListenerInputTypeViewModel`, `ListenerViewModelChange`, `TransitionViewModelCondition`. A view-model listener names the watched path. A view-model change action writes a property. Scripted listener actions stay Phase 5.
+A string template stores its arguments as children: `StringTemplateArgument` 156, `StringTemplateArgumentString` 157, and `StringTemplateArgumentNumber` 176. A string argument writes `propertyValue`. A number argument writes `propertyValue`. Argument `name` is the template placeholder.
+
+A formula stores its expression as formula tokens in authored order. Formula uses `randomMode` (`once`, `sourceChange`, `always`). Token rows:
+
+| Type | type_key | Role |
+| --- | --- | --- |
+| `FormulaToken` | 537 | token base |
+| `FormulaTokenArgumentSeparator` | 538 | argument separator |
+| `FormulaTokenParenthesis` | 539 | parenthesis base |
+| `FormulaTokenParenthesisClose` | 540 | closing parenthesis |
+| `FormulaTokenOperation` | 541 | operation, with `operationType` |
+| `FormulaTokenFunction` | 542 | function, with `functionType` |
+| `FormulaTokenValue` | 543 | literal, with `operationValue` |
+| `FormulaTokenParenthesisOpen` | 544 | opening parenthesis |
+| `FormulaTokenInput` | 545 | converter input |
+
+Listeners and conditions: `ListenerInputTypeViewModel`, `ListenerViewModelChange`, `TransitionViewModelCondition`. A view-model listener names the watched path. Scripted listener actions stay Phase 5.
+
+An authored `ListenerViewModelChange` writes a typed bindable property child. That child is the value the action applies. A `DataBind` on that bindable property names the view-model path. Object property binds still write `DataBind` on the artboard object. Typed bindable rows are `BindableProperty` 9, `BindablePropertyString` 471, `BindablePropertyBoolean` 472, `BindablePropertyNumber` 473, `BindablePropertyEnum` 474, `BindablePropertyColor` 475, `BindablePropertyTrigger` 503, `BindablePropertyInteger` 567, `BindablePropertyAsset` 588, `BindablePropertyList` 590, `BindablePropertyId` 596, `BindablePropertyArtboard` 597, and `BindablePropertyViewModel` 662.
+
+`TransitionViewModelCondition` 482 stores left and right comparator children and compares them with `opValue`. The left child is usually `TransitionPropertyViewModelComparator` 479, which holds a typed bindable property bound to a view-model path. The right child is another property comparator or a value comparator matching the compared type: `TransitionValueBooleanComparator` 481, `TransitionValueColorComparator` 483, `TransitionValueNumberComparator` 484, `TransitionValueEnumComparator` 485, `TransitionValueStringComparator` 486, `TransitionValueTriggerComparator` 505, `TransitionValueAssetComparator` 602, and `TransitionValueArtboardComparator` 630. A value comparator writes `value`.
 
 Reduced motion is an ordinary bound property, commonly a boolean such as `prefersReducedMotion`. The runtime does not apply reduced motion on its own. Deprecated nested text setters stay preserved on import. New work binds a string to a text run.
-
-`BindableProperty` and the typed bindable properties stay import-preserved. Authoring writes `DataBind`.
 
 ### Audio and events
 
@@ -72,7 +102,7 @@ Semantics: `SemanticData`, `ListenerInputTypeSemantic`, `SemanticInput`.
 
 `SemanticData` is a child of its target. It uses `role` (`none`, `button`, `link`, `checkbox`, `switchControl`, `slider`, `textField`, `text`, `image`, `group`, `list`, `listItem`, `tab`, `tabList`, `dialog`, `alertDialog`, `radioGroup`, `radioButton`), `label`, `value`, `hint`, `headingLevel`, trait flags, and state flags. Traits are `expandable`, `selectable`, `checkable`, `toggleable`, `requirable`, `enablable`, and `focusable`. States are `expanded`, `selected`, `checked` (`unchecked`, `checked`, `mixed`), `toggled`, `required`, `disabled`, `focused`, `hidden`, `liveRegion`, `readOnly`, `modal`, `obscured`, and `multiline`. A semantic listener uses `ListenerInputTypeSemantic` and `SemanticInput` with `actionType` `tap`, `increase`, or `decrease`.
 
-Focus: `FocusData`, `FocusActionTarget`, `FocusActionTraversal`, `FocusActionClear`. Phase 3 `FocusData` stays the playback attachment keyboard and gamepad listeners require. Phase 4 authors `canFocus`, `canTouch`, `canTraverse`, and `edgeBehavior` (`parentScope`, `closedLoop`, `stop`). A target action names `target`. A traversal action uses `traversalKind` (`next`, `previous`, `up`, `down`, `left`, `right`). Clear removes focus.
+Focus: `FocusData`, `FocusActionTarget`, `FocusActionTraversal`, `FocusActionClear`, `TransitionFocusCondition`. Phase 3 `FocusData` stays the playback attachment keyboard and gamepad listeners require. Phase 4 authors `canFocus`, `canTouch`, `canTraverse`, and `edgeBehavior` (`parentScope`, `closedLoop`, `stop`). A target action names `target`. A traversal action uses `traversalKind` (`next`, `previous`, `up`, `down`, `left`, `right`). Clear removes focus. `TransitionFocusCondition` type key 1038 tests whether a component holds focus. The right comparator is `TransitionPropertyComponentComparator` 667 and names that component. The left side is the current focus.
 
 ## Name references
 
@@ -183,9 +213,45 @@ Each row is a `schema` type. `type_key` is the MIT type key. Bindable and animat
 | `DataConverterTrigger` | 504 |
 | `DataConverterGroup` | 499 |
 | `DataConverterGroupItem` | 498 |
+| `StringTemplateArgument` | 156 |
+| `StringTemplateArgumentString` | 157 |
+| `StringTemplateArgumentNumber` | 176 |
+| `FormulaToken` | 537 |
+| `FormulaTokenArgumentSeparator` | 538 |
+| `FormulaTokenParenthesis` | 539 |
+| `FormulaTokenParenthesisClose` | 540 |
+| `FormulaTokenOperation` | 541 |
+| `FormulaTokenFunction` | 542 |
+| `FormulaTokenValue` | 543 |
+| `FormulaTokenParenthesisOpen` | 544 |
+| `FormulaTokenInput` | 545 |
+| `BindableProperty` | 9 |
+| `BindablePropertyString` | 471 |
+| `BindablePropertyBoolean` | 472 |
+| `BindablePropertyNumber` | 473 |
+| `BindablePropertyEnum` | 474 |
+| `BindablePropertyColor` | 475 |
+| `BindablePropertyTrigger` | 503 |
+| `BindablePropertyInteger` | 567 |
+| `BindablePropertyAsset` | 588 |
+| `BindablePropertyList` | 590 |
+| `BindablePropertyId` | 596 |
+| `BindablePropertyArtboard` | 597 |
+| `BindablePropertyViewModel` | 662 |
 | `ListenerInputTypeViewModel` | 660 |
 | `ListenerViewModelChange` | 487 |
 | `TransitionViewModelCondition` | 482 |
+| `TransitionPropertyViewModelComparator` | 479 |
+| `TransitionValueBooleanComparator` | 481 |
+| `TransitionValueColorComparator` | 483 |
+| `TransitionValueNumberComparator` | 484 |
+| `TransitionValueEnumComparator` | 485 |
+| `TransitionValueStringComparator` | 486 |
+| `TransitionValueTriggerComparator` | 505 |
+| `TransitionValueAssetComparator` | 602 |
+| `TransitionValueArtboardComparator` | 630 |
+| `TransitionPropertyComponentComparator` | 667 |
+| `TransitionFocusCondition` | 1038 |
 | `AudioAsset` | 406 |
 | `BlobAsset` | 649 |
 | `Event` | 128 |
@@ -199,13 +265,20 @@ Each row is a `schema` type. `type_key` is the MIT type key. Bindable and animat
 | `FocusActionTraversal` | 672 |
 | `FocusActionClear` | 1037 |
 
-`FocusData` stays type key 653. Phase 4 adds `canTouch`, `canTraverse`, and `edgeBehavior` to that row.
+`FocusData` stays type key 653. Phase 4 adds `canTouch`, `canTraverse`, and `edgeBehavior` to that row. `NestedArtboard` stays type key 92. Phase 4 adds `isStateful` to that row and to the layout nested-artboard rows that inherit it.
 
 Selected property keys tracks must emit:
 
 | Type | Property | key | kind |
 | --- | --- | --- | --- |
 | `Artboard` | `viewModel` | 583 | id |
+| `Artboard` | `style` | 494 | id |
+| `Artboard` | `clip` | 196 | bool |
+| `Artboard` | `fractionalWidth` | 706 | float |
+| `Artboard` | `fractionalHeight` | 707 | float |
+| `NestedArtboard` | `isStateful` | 1014 | bool |
+| `NestedArtboardLayout` | `isStateful` | 1014 | bool |
+| `NestedArtboardLeaf` | `isStateful` | 1014 | bool |
 | `LayoutComponent` | `clip` | 196 | bool |
 | `LayoutComponent` | `width` | 7 | float |
 | `LayoutComponent` | `height` | 8 | float |
@@ -226,6 +299,18 @@ Selected property keys tracks must emit:
 | `ScrollConstraint` | `scrollOffsetY` | 760 | float |
 | `ViewModel` | `name` | 557 | string |
 | `ViewModel` | `viewModelType` | 981 | uint |
+| `ViewModelPropertyNumber` | `componentProps` | 957 | uint |
+| `StringTemplateArgument` | `name` | 481 | string |
+| `StringTemplateArgumentString` | `propertyValue` | 482 | string |
+| `StringTemplateArgumentNumber` | `propertyValue` | 483 | float |
+| `FormulaTokenValue` | `operationValue` | 777 | float |
+| `FormulaTokenOperation` | `operationType` | 775 | uint |
+| `FormulaTokenFunction` | `functionType` | 776 | uint |
+| `DataConverterFormula` | `randomMode` | 887 | uint |
+| `TransitionViewModelCondition` | `opValue` | 650 | uint |
+| `TransitionValueNumberComparator` | `value` | 652 | float |
+| `TransitionPropertyComponentComparator` | `objectId` | 977 | id |
+| `BindablePropertyNumber` | `propertyValue` | 636 | float |
 | `ViewModelInstance` | `viewModel` | 566 | id |
 | `ViewModelInstanceNumber` | `propertyValue` | 575 | float |
 | `ViewModelInstanceString` | `propertyValue` | 561 | string |
@@ -245,9 +330,10 @@ Selected property keys tracks must emit:
 | `FocusData` | `canFocus` | 953 | bool |
 | `FocusData` | `canTouch` | 954 | bool |
 | `FocusData` | `canTraverse` | 955 | bool |
+| `FocusData` | `edgeBehavior` | 956 | uint |
 | `SemanticInput` | `actionType` | 1010 | uint |
 
-`DataBind` `flags` uses direction bit 0 (`toTarget` 0, `toSource` 1), two-way bit 1, once bit 2, source-to-target-first bit 3, and name-based bit 4.
+`DataBind` `flags` uses direction bit 0 (`toTarget` 0, `toSource` 1), two-way bit 1, once bit 2, source-to-target-first bit 3, and name-based bit 4. Every view-model property row inherits `componentProps` key 957.
 
 ## `data-dump`
 
@@ -376,7 +462,7 @@ The player host loads the default artboard, prefers the default state machine, a
 - Phase 1 starter export bytes do not change.
 - Phase 1 through Phase 3 fixtures still parse, verify, and export.
 - `screenshot`, `sheet`, and earlier `drive` scripts keep their JSON fields.
-- `schema` of a Phase 3 type returns the same row.
+- `schema` lookups of `Artboard`, `NestedArtboard`, and `FocusData` return the earlier row plus the Phase 4 properties listed for those types. Every other earlier lookup stays unchanged.
 - Exit codes stay 0, 1, 2, and 3.
 - Export stays deterministic and splash-free.
 - This stack is not official Rive. It reads and writes `.riv` files that current runtimes can play.
