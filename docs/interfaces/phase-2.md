@@ -10,7 +10,7 @@ Text: `Text`, `TextValueRun`, `TextStylePaint`, `TextModifierGroup`, `TextFollow
 
 Assets: `ImageAsset`, `FontAsset`, `FileAssetContents`. RML may also name an asset file with `asset` or `font`.
 
-Animation for docs examples: `LinearAnimation`, `KeyedObject`, `KeyedProperty`, `KeyFrameDouble`. State machines, bones, and listeners stay Phase 3.
+Animation for docs examples: `LinearAnimation`, `KeyedObject`, `KeyedProperty`, `KeyFrameDouble`. State machines, bones, and listeners are Phase 3.
 
 Unknown types and attributes stay warnings. They are not dropped silently.
 

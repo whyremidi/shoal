@@ -75,6 +75,7 @@ fn phase1_types() -> Vec<SchemaType> {
         ty("SolidColor", 18, vec![prop("colorValue", 37, "color", true, true)]),
     ];
     types.extend(phase2_types());
+    types.extend(phase3_types());
     types
 }
 
@@ -102,8 +103,56 @@ fn phase2_types() -> Vec<SchemaType> {
             prop("align", 281, "uint", true, true),
         ]),
         ty("TextValueRun", 135, vec![prop("text", 268, "string", false, false)]),
-        ty("LinearAnimation", 31, vec![prop("name", 55, "string", false, false)]),
+        ty("LinearAnimation", 31, vec![
+            prop("name", 55, "string", false, false),
+            prop("fps", 56, "uint", false, false),
+            prop("duration", 57, "uint", false, false),
+            prop("speed", 58, "float", false, false),
+            prop("loop", 59, "uint", false, false),
+            prop("workStart", 60, "uint", false, false),
+            prop("workEnd", 61, "uint", false, false),
+            prop("enableWorkArea", 62, "bool", false, false),
+        ]),
         ty("NestedArtboard", 92, vec![prop("artboard", 197, "string", false, false)]),
+    ]
+}
+
+fn phase3_types() -> Vec<SchemaType> {
+    vec![
+        ty("CubicInterpolator", 139, vec![
+            prop("x1", 63, "float", false, false),
+            prop("y1", 64, "float", false, false),
+            prop("x2", 65, "float", false, false),
+            prop("y2", 66, "float", false, false),
+        ]),
+        ty("CubicValueInterpolator", 138, vec![
+            prop("x1", 63, "float", false, false),
+            prop("y1", 64, "float", false, false),
+            prop("x2", 65, "float", false, false),
+            prop("y2", 66, "float", false, false),
+        ]),
+        ty("ElasticInterpolator", 174, vec![
+            prop("amplitude", 406, "float", false, false),
+            prop("period", 407, "float", false, false),
+        ]),
+        ty("StateMachine", 53, vec![prop("name", 55, "string", false, false)]),
+        ty("StateMachineBool", 59, vec![prop("value", 141, "bool", false, true)]),
+        ty("StateMachineNumber", 56, vec![prop("value", 140, "float", false, true)]),
+        ty("StateMachineTrigger", 58, vec![prop("name", 138, "string", false, false)]),
+        ty("StateMachineListener", 654, vec![prop("target", 224, "id", false, false)]),
+        ty("FocusData", 653, vec![prop("canFocus", 953, "bool", false, false)]),
+        ty("RootBone", 41, vec![
+            prop("x", 90, "float", true, true),
+            prop("y", 91, "float", true, true),
+            prop("length", 89, "float", true, true),
+        ]),
+        ty("Bone", 40, vec![prop("length", 89, "float", true, true)]),
+        ty("Joystick", 148, vec![
+            prop("width", 305, "float", true, true),
+            prop("height", 306, "float", true, true),
+        ]),
+        ty("Mesh", 109, vec![prop("triangles", 223, "bytes", false, false)]),
+        ty("IKConstraint", 81, vec![prop("strength", 172, "float", true, true)]),
     ]
 }
 

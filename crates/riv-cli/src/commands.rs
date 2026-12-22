@@ -315,14 +315,26 @@ pub fn sheet(
     let rows = frames.div_ceil(columns);
     let mut sheet = vec![0u8; (width * columns * height * rows * 4) as usize];
     let mut times = Vec::new();
+    let machine_sheet = animation.is_none() && player.has_state_machine();
+    let mut previous = 0.0f32;
     for index in 0..frames {
         let time = if frames == 1 { 0.0 } else { index as f32 / (frames - 1) as f32 };
         times.push(time);
-        let applied = player.apply_animation(animation, time).is_ok();
-        let frame = if applied {
-            player.draw_held(width, height, seed)
+        let frame = if machine_sheet {
+            let delta = (time - previous).max(0.0);
+            previous = time;
+            if player.advance_scene(delta).is_err() {
+                player.screenshot(time, width, height, seed)
+            } else {
+                player.draw_held(width, height, seed)
+            }
         } else {
-            player.screenshot(time, width, height, seed)
+            let applied = player.apply_animation(animation, time).is_ok();
+            if applied {
+                player.draw_held(width, height, seed)
+            } else {
+                player.screenshot(time, width, height, seed)
+            }
         };
         let frame = match frame {
             Ok(frame) => frame,
@@ -371,8 +383,11 @@ pub fn drive(
     let mut time = 0.0f32;
     let mut hit = false;
     let mut hit_name = String::new();
+    let machine = animation.is_none() && player.has_state_machine();
     if animation.is_some() {
         let _ = player.apply_animation(animation, 0.0);
+    } else if machine {
+        let _ = player.advance_scene(0.0);
     }
     for (line_no, raw) in text.lines().enumerate() {
         let line = raw.trim();
@@ -382,12 +397,18 @@ pub fn drive(
         let parts: Vec<&str> = line.split_whitespace().collect();
         let result = match parts.as_slice() {
             ["time", seconds] => {
-                time = seconds.parse().unwrap_or(0.0);
-                if player.apply_animation(animation, time).is_err() {
-                    player.advance_scene(time)
+                let next = seconds.parse().unwrap_or(0.0);
+                let outcome = if animation.is_some() || (!machine && player.has_animation()) {
+                    player.apply_animation(animation, next)
+                } else if machine {
+                    player.advance_scene((next - time).max(0.0))
+                } else if player.apply_animation(animation, next).is_err() {
+                    player.advance_scene(next)
                 } else {
                     Ok(())
-                }
+                };
+                time = next;
+                outcome
             }
             ["pointer", kind, x, y] => {
                 let action = match *kind {
@@ -406,6 +427,34 @@ pub fn drive(
                     Err(err) => Err(err),
                 }
             }
+            ["key", phase, name, rest @ ..] => {
+                let pressed = *phase != "up";
+                let mut modifiers = 0;
+                for flag in rest {
+                    modifiers |= match *flag {
+                        "shift" => 1,
+                        "ctrl" => 2,
+                        "alt" => 4,
+                        "meta" => 8,
+                        _ => 0,
+                    };
+                }
+                player.key(key_code(name), modifiers, pressed)
+            }
+            ["gamepad", "connect", device] => player.gamepad_connect(device.parse().unwrap_or(0)),
+            ["gamepad", "disconnect", device] => player.gamepad_disconnect(device.parse().unwrap_or(0)),
+            ["gamepad", "button", device, index, phase] => player.gamepad_change(
+                device.parse().unwrap_or(0),
+                0,
+                index.parse().unwrap_or(0),
+                if *phase == "up" { 0.0 } else { 1.0 },
+            ),
+            ["gamepad", "axis", device, index, value] => player.gamepad_change(
+                device.parse().unwrap_or(0),
+                1,
+                index.parse().unwrap_or(0),
+                value.parse().unwrap_or(0.0),
+            ),
             _ => {
                 return emit(
                     json_out,
@@ -413,7 +462,7 @@ pub fn drive(
                     "drive",
                     vec![],
                     json!({}),
-                    &format!("drive script line {} is not time or pointer", line_no + 1),
+                    &format!("drive script line {} is not time, pointer, key, or gamepad", line_no + 1),
                     2,
                 );
             }
@@ -477,6 +526,21 @@ fn write_rgba_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<(
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header().map_err(|err| err.to_string())?;
     writer.write_image_data(rgba).map_err(|err| err.to_string())
+}
+
+fn key_code(name: &str) -> i32 {
+    match name {
+        "space" => 32,
+        "enter" => 257,
+        "tab" => 258,
+        "escape" => 256,
+        "left" => 263,
+        "right" => 262,
+        "up" => 265,
+        "down" => 264,
+        other if other.len() == 1 => other.chars().next().unwrap().to_ascii_uppercase() as i32,
+        other => other.parse().unwrap_or(32),
+    }
 }
 
 fn load_player(path: &Path) -> Result<Player, String> {

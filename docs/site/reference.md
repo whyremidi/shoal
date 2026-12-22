@@ -12,7 +12,7 @@
 | `screenshot` | Writes one PNG |
 | `import` | Reads a `.riv` into a project |
 | `sheet` | Writes a contact sheet |
-| `drive` | Applies pointer and time, then writes a PNG |
+| `drive` | Applies pointer, key, gamepad, and time, then writes a PNG |
 | `preview` | Opens the editor, or `--set` writes a small edit |
 
 `--format=json` prints one object with `ok`, `command`, `diagnostics`, and `result`.

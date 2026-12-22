@@ -3,6 +3,7 @@ mod compile;
 mod diagnostic;
 mod import;
 mod manifest;
+mod phase3;
 mod rml;
 mod schema;
 

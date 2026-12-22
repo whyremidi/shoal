@@ -26,7 +26,7 @@ A page that only looks right in a browser is not enough. A clean `verify` does n
 - Install and build steps.
 - The agent loop for Claude, Codex, and other coding agents.
 - At least 20 examples. Each example is a text project an agent can recreate, plus the screenshot or contact sheet that export produced.
-- Phase 2 examples cover drawing, text, images, and short timelines. State machines and rigs stay Phase 3.
+- Examples cover drawing, text, images, short timelines, a click state machine, keyboard drive, and a skinned IK rig.
 
 ## Publishing
 

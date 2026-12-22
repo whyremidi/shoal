@@ -1,0 +1,3 @@
+pointer down 80 200
+pointer up 80 200
+time 0.4

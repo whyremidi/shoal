@@ -2,7 +2,7 @@
 
 Unofficial open-source tools that read and write `.riv` files current Rive runtimes can play. This is not official Rive.
 
-The product spec is [docs/spec.md](docs/spec.md). Phase 2 adds drawing, text, assets, `sheet`, `drive`, and `preview`. Agent docs start at [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
+The product spec is [docs/spec.md](docs/spec.md). Phase 3 adds timelines with cubic and elastic keys, state machines, listeners, bones, meshes, joysticks, and constraints. `drive` sends pointer, keyboard, and gamepad input. Agent docs start at [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
 
 ## Build
 
@@ -30,6 +30,7 @@ The binary name is `shoal`. `rive-stack` remains as the same program, so older c
 ./target/release/shoal screenshot demo --output demo.png
 ./target/release/shoal import demo.riv --project imported
 ./target/release/shoal sheet demo --output sheet.png
+./target/release/shoal drive demo --script drive.txt --output frame.png
 ./target/release/shoal preview demo --set Color colorValue FF00AA00 --save
 ```
 
@@ -41,4 +42,4 @@ GitHub releases attach a Linux `shoal` binary built with the MIT runtime linked.
 
 ## What this release does not do
 
-It does not author state machines, bones, or listeners. Those stay Phase 3. It does not add a Rive account, a splash, or forged signatures. Luau and shader bytes are preserved on import. Official product runtimes still need a Rive signature to run them.
+It does not author layout, data binding, audio, or full focus and semantics. Those stay Phase 4. It does not add a Rive account, a splash, or forged signatures. Luau and shader bytes are preserved on import. Official product runtimes still need a Rive signature to run them.

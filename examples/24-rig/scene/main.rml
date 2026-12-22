@@ -1,0 +1,21 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <RootBone name="Root" x="120" y="200" length="80"/>
+    <Bone name="Tip" length="60">
+      <IKConstraint name="Reach" target="Goal" strength="1" parentBoneCount="2"/>
+    </Bone>
+    <Node name="Goal" x="260" y="160"/>
+    <Shape name="SkinShape" x="120" y="200">
+      <PointsPath name="SkinPath" isClosed="true">
+        <Skin name="Body">
+          <Tendon name="RootBind" bone="Root"/>
+          <Tendon name="TipBind" bone="Tip"/>
+        </Skin>
+        <StraightVertex name="A" x="0" y="-20"><Weight weights="1" bones="0"/></StraightVertex>
+        <StraightVertex name="B" x="80" y="0"><Weight weights="0.5,0.5" bones="0,1"/></StraightVertex>
+        <StraightVertex name="C" x="0" y="20"><Weight weights="1" bones="1"/></StraightVertex>
+      </PointsPath>
+      <Fill><SolidColor colorValue="FFEE8833"/></Fill>
+    </Shape>
+  </Artboard>
+</Rive>

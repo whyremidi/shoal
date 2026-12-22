@@ -71,19 +71,34 @@ struct AssetSlot {
     bytes: Vec<u8>,
 }
 
-struct Ctx<'a> {
-    project: &'a Path,
-    diagnostics: &'a mut Vec<Diagnostic>,
-    names: BTreeMap<String, u64>,
+pub(crate) struct Ctx<'a> {
+    pub(crate) project: &'a Path,
+    pub(crate) diagnostics: &'a mut Vec<Diagnostic>,
+    pub(crate) names: BTreeMap<String, u64>,
+    pub(crate) object_ids: BTreeMap<String, u64>,
     assets: BTreeMap<String, AssetSlot>,
-    artboards: BTreeMap<String, u64>,
-    pending: Vec<Pending>,
+    pub(crate) artboards: BTreeMap<String, u64>,
+    pub(crate) pending: Vec<Pending>,
+    pub(crate) artboard: String,
+    pub(crate) animations: Vec<String>,
+    pub(crate) machines: Vec<String>,
+    pub(crate) inputs: BTreeMap<String, Vec<String>>,
+    pub(crate) states: BTreeMap<String, Vec<String>>,
+    pub(crate) artboard_animations: BTreeMap<String, Vec<String>>,
+    pub(crate) artboard_machines: BTreeMap<String, Vec<String>>,
+    pub(crate) nested_artboard: String,
 }
 
-enum Pending {
+pub(crate) enum Pending {
     Id { object: usize, key: u16, name: String, node: RmlNode },
     Asset { object: usize, key: u16, name: String, node: RmlNode },
     Artboard { object: usize, key: u16, name: String, node: RmlNode },
+    Animation { object: usize, key: u16, name: String, artboard: String, node: RmlNode },
+    Machine { object: usize, key: u16, name: String, artboard: String, node: RmlNode },
+    Input { object: usize, key: u16, name: String, machine: String, artboard: String, node: RmlNode },
+    State { object: usize, key: u16, name: String, layer: String, artboard: String, node: RmlNode },
+    NestedAnimation { object: usize, key: u16, name: String, artboard: String, node: RmlNode },
+    NestedMachine { object: usize, key: u16, name: String, artboard: String, node: RmlNode },
 }
 
 pub fn compile_project(project: &Path) -> CompiledProject {
@@ -165,9 +180,18 @@ pub fn compile_project(project: &Path) -> CompiledProject {
         project,
         diagnostics: &mut diagnostics,
         names: BTreeMap::new(),
+        object_ids: BTreeMap::new(),
         assets: BTreeMap::new(),
         artboards: BTreeMap::new(),
         pending: Vec::new(),
+        artboard: String::new(),
+        animations: Vec::new(),
+        machines: Vec::new(),
+        inputs: BTreeMap::new(),
+        states: BTreeMap::new(),
+        artboard_animations: BTreeMap::new(),
+        artboard_machines: BTreeMap::new(),
+        nested_artboard: String::new(),
     };
     collect_assets(&scene.roots, &mut ctx, &mut file);
     for (index, artboard) in artboards.iter().enumerate() {
@@ -340,25 +364,53 @@ fn compile_artboard(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
         FieldKind::Float,
         PropertyValue::Float(parse_f32(node, "originY", 0.0, ctx.diagnostics)),
     );
+    let artboard_object = file.objects.len();
     file.objects.push(artboard);
 
     // Artboard object list index 0 is the artboard itself.
     let mut next_index = 1u64;
     ctx.names.clear();
+    ctx.artboard = name_for_ctx(node);
+    ctx.animations.clear();
+    ctx.machines.clear();
+    ctx.inputs.clear();
+    ctx.states.clear();
     for child in &node.children {
-        if child.name == "LinearAnimation" {
+        if child.name == "LinearAnimation" || child.name == "StateMachine" {
             continue;
         }
         compile_child(child, 0, &mut next_index, file, ctx);
     }
     for child in &node.children {
         if child.name == "LinearAnimation" {
-            compile_animation(child, file, ctx);
+            crate::phase3::compile_animation(child, file, ctx);
         }
     }
+    for child in &node.children {
+        if child.name == "StateMachine" {
+            crate::phase3::compile_state_machine(child, file, ctx);
+        }
+    }
+    if let Some(machine) = node.attrs.get("defaultStateMachine") {
+        ctx.pending.push(Pending::Machine {
+            object: artboard_object,
+            key: 236,
+            name: machine.clone(),
+            artboard: ctx.artboard.clone(),
+            node: node.clone(),
+        });
+    } else if !ctx.machines.is_empty() {
+        set_uint(file, artboard_object, 236, 0);
+    }
+    ctx.artboard_animations.insert(ctx.artboard.clone(), ctx.animations.clone());
+    ctx.artboard_machines.insert(ctx.artboard.clone(), ctx.machines.clone());
 }
 
-fn compile_child(
+fn name_for_ctx(node: &RmlNode) -> String {
+    node.attrs.get("name").cloned().unwrap_or_else(|| "Main".into())
+}
+
+pub(crate) fn compile_child(
     node: &RmlNode,
     parent_id: u64,
     next_index: &mut u64,
@@ -540,7 +592,12 @@ fn compile_child(
                 vertex.set(80, FieldKind::Float, PropertyValue::Float(parse_f32(node, "inDistance", 0.0, ctx.diagnostics)));
                 vertex.set(81, FieldKind::Float, PropertyValue::Float(parse_f32(node, "outDistance", 0.0, ctx.diagnostics)));
             }
+            let index = *next_index - 1;
+            remember(&mut vertex, node, index, ctx);
             file.objects.push(vertex);
+            for child in &node.children {
+                compile_child(child, index, next_index, file, ctx);
+            }
         }
         "Stroke" => {
             let index = emit_paint_shell(node, TYPE_STROKE, parent_id, next_index, file, ctx);
@@ -703,6 +760,12 @@ fn compile_child(
             if let Some(name) = node.attrs.get("artboard") {
                 ctx.pending.push(Pending::Artboard { object: object_index, key: 197, name: name.clone(), node: node.clone() });
             }
+            let previous = ctx.nested_artboard.clone();
+            ctx.nested_artboard = node.attrs.get("artboard").cloned().unwrap_or_default();
+            for child in &node.children {
+                compile_child(child, index, next_index, file, ctx);
+            }
+            ctx.nested_artboard = previous;
         }
         "Image" => {
             let index = *next_index;
@@ -797,6 +860,9 @@ fn compile_child(
         }
         "Svg" => compile_svg(node, parent_id, next_index, file, ctx),
         "Psd" => compile_psd(node, parent_id, next_index, file, ctx),
+        other if crate::phase3::compile_child(node, parent_id, next_index, file, ctx) => {
+            let _ = other;
+        }
         other => ctx.diagnostics.push(Diagnostic::warning(
             "rml.uncompiled",
             node.file.clone(),
@@ -1016,54 +1082,6 @@ fn compile_psd(node: &RmlNode, parent_id: u64, next_index: &mut u64, file: &mut 
     }
 }
 
-fn compile_animation(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
-    let mut animation = RivObject::new(TYPE_LINEAR_ANIMATION);
-    if let Some(name) = node.attrs.get("name") {
-        animation.set(55, FieldKind::Bytes, PropertyValue::Bytes(name.clone().into_bytes()));
-    }
-    animation.set(56, FieldKind::Uint, PropertyValue::Uint(parse_f32(node, "fps", 60.0, ctx.diagnostics) as u64));
-    animation.set(57, FieldKind::Uint, PropertyValue::Uint(parse_f32(node, "duration", 60.0, ctx.diagnostics) as u64));
-    animation.set(58, FieldKind::Float, PropertyValue::Float(parse_f32(node, "speed", 1.0, ctx.diagnostics)));
-    let loop_value = match node.attrs.get("loop").map(String::as_str) {
-        Some("oneshot") | Some("oneShot") => 0,
-        Some("pingpong") | Some("pingPong") => 2,
-        _ => 1,
-    };
-    animation.set(59, FieldKind::Uint, PropertyValue::Uint(loop_value));
-    file.objects.push(animation);
-    for keyed in &node.children {
-        if keyed.name != "KeyedObject" {
-            continue;
-        }
-        let object = RivObject::new(TYPE_KEYED_OBJECT);
-        let object_index = file.objects.len();
-        file.objects.push(object);
-        if let Some(name) = keyed.attrs.get("object") {
-            ctx.pending.push(Pending::Id { object: object_index, key: 51, name: name.clone(), node: keyed.clone() });
-        }
-        for property in &keyed.children {
-            if property.name != "KeyedProperty" {
-                continue;
-            }
-            let mut keyed_property = RivObject::new(TYPE_KEYED_PROPERTY);
-            let key = property_key(property.attrs.get("property").map(String::as_str).unwrap_or("x"));
-            keyed_property.set(53, FieldKind::Uint, PropertyValue::Uint(key as u64));
-            file.objects.push(keyed_property);
-            for frame in &property.children {
-                if frame.name != "KeyFrameDouble" {
-                    continue;
-                }
-                let mut keyframe = RivObject::new(TYPE_KEYFRAME_DOUBLE);
-                keyframe.set(67, FieldKind::Uint, PropertyValue::Uint(parse_f32(frame, "frame", 0.0, ctx.diagnostics) as u64));
-                let interpolation = if frame.attrs.get("interpolation").map(String::as_str) == Some("hold") { 0 } else { 1 };
-                keyframe.set(68, FieldKind::Uint, PropertyValue::Uint(interpolation));
-                keyframe.set(69, FieldKind::Uint, PropertyValue::Uint(u32::MAX as u64));
-                keyframe.set(70, FieldKind::Float, PropertyValue::Float(parse_f32(frame, "value", 0.0, ctx.diagnostics)));
-                file.objects.push(keyframe);
-            }
-        }
-    }
-}
 
 fn emit_container(
     node: &RmlNode,
@@ -1119,10 +1137,11 @@ fn apply_transform(object: &mut RivObject, node: &RmlNode, ctx: &mut Ctx) {
     }
 }
 
-fn remember(object: &mut RivObject, node: &RmlNode, index: u64, ctx: &mut Ctx) {
+pub(crate) fn remember(object: &mut RivObject, node: &RmlNode, index: u64, ctx: &mut Ctx) {
     let _ = object;
     if let Some(name) = node.attrs.get("name") {
         ctx.names.insert(name.clone(), index);
+        ctx.object_ids.insert(name.clone(), index);
     }
 }
 
@@ -1131,7 +1150,7 @@ fn resolve_pending(file: &mut RivFile, ctx: &mut Ctx) {
     for item in pending {
         match item {
             Pending::Id { object, key, name, node } => {
-                if let Some(id) = ctx.names.get(&name).copied() {
+                if let Some(id) = ctx.object_ids.get(&name).copied().or_else(|| ctx.names.get(&name).copied()) {
                     set_uint(file, object, key, id);
                 } else {
                     ctx.diagnostics.push(Diagnostic::error("rml.ref", node.file, node.line, node.column, format!("no object named {name}")));
@@ -1152,11 +1171,67 @@ fn resolve_pending(file: &mut RivFile, ctx: &mut Ctx) {
                     ctx.diagnostics.push(Diagnostic::error("rml.artboard", node.file, node.line, node.column, format!("no artboard named {name}")));
                 }
             }
+            Pending::Animation { object, key, name, artboard, node } => {
+                let list = ctx.artboard_animations.get(&artboard).cloned();
+                resolve_index(file, ctx, object, key, &name, list.as_ref(), &node, "animation");
+            }
+            Pending::Machine { object, key, name, artboard, node } => {
+                let list = ctx.artboard_machines.get(&artboard).cloned();
+                resolve_index(file, ctx, object, key, &name, list.as_ref(), &node, "state machine");
+            }
+            Pending::Input { object, key, name, machine, artboard, node } => {
+                let _ = (machine, artboard);
+                // Input indices are filled while the machine is compiled. A miss is reported there.
+                if let Some(id) = ctx.names.get(&format!("input:{name}")).copied() {
+                    set_uint(file, object, key, id);
+                } else {
+                    ctx.diagnostics.push(Diagnostic::error("rml.ref", node.file, node.line, node.column, format!("no input named {name}")));
+                }
+            }
+            Pending::State { object, key, name, layer, artboard, node } => {
+                let _ = (layer, artboard);
+                if let Some(id) = ctx.names.get(&format!("state:{name}")).copied() {
+                    set_uint(file, object, key, id);
+                } else {
+                    ctx.diagnostics.push(Diagnostic::error("rml.ref", node.file, node.line, node.column, format!("no state named {name}")));
+                }
+            }
+            Pending::NestedAnimation { object, key, name, artboard, node } => {
+                let list = ctx.artboard_animations.get(&artboard).cloned();
+                resolve_index(file, ctx, object, key, &name, list.as_ref(), &node, "animation");
+            }
+            Pending::NestedMachine { object, key, name, artboard, node } => {
+                let list = ctx.artboard_machines.get(&artboard).cloned();
+                resolve_index(file, ctx, object, key, &name, list.as_ref(), &node, "state machine");
+            }
         }
     }
 }
 
-fn set_uint(file: &mut RivFile, object: usize, key: u16, value: u64) {
+fn resolve_index(
+    file: &mut RivFile,
+    ctx: &mut Ctx,
+    object: usize,
+    key: u16,
+    name: &str,
+    list: Option<&Vec<String>>,
+    node: &RmlNode,
+    kind: &str,
+) {
+    if let Some(index) = list.and_then(|items| items.iter().position(|item| item == name)) {
+        set_uint(file, object, key, index as u64);
+    } else {
+        ctx.diagnostics.push(Diagnostic::error(
+            "rml.ref",
+            node.file.clone(),
+            node.line,
+            node.column,
+            format!("no {kind} named {name}"),
+        ));
+    }
+}
+
+pub(crate) fn set_uint(file: &mut RivFile, object: usize, key: u16, value: u64) {
     if let Some(object) = file.objects.get_mut(object) {
         let kind = match property_field_id(key) {
             2 => FieldKind::Float,
@@ -1166,7 +1241,7 @@ fn set_uint(file: &mut RivFile, object: usize, key: u16, value: u64) {
     }
 }
 
-fn property_key(name: &str) -> u16 {
+pub(crate) fn property_key(name: &str) -> u16 {
     match name {
         "x" => 13,
         "y" => 14,
@@ -1176,6 +1251,8 @@ fn property_key(name: &str) -> u16 {
         "opacity" => 18,
         "width" => 7,
         "height" => 8,
+        "length" => 89,
+        "drawableFlags" | "drawOrder" => 129,
         other => other.parse().unwrap_or(13),
     }
 }
@@ -1204,7 +1281,7 @@ fn asset_path(project: &Path, name: &str) -> PathBuf {
     }
 }
 
-fn set_name(object: &mut RivObject, node: &RmlNode) {
+pub(crate) fn set_name(object: &mut RivObject, node: &RmlNode) {
     if let Some(name) = node.attrs.get("name") {
         object.set(
             PROP_NAME,
@@ -1214,7 +1291,7 @@ fn set_name(object: &mut RivObject, node: &RmlNode) {
     }
 }
 
-fn parse_f32(node: &RmlNode, key: &str, default: f32, diagnostics: &mut Vec<Diagnostic>) -> f32 {
+pub(crate) fn parse_f32(node: &RmlNode, key: &str, default: f32, diagnostics: &mut Vec<Diagnostic>) -> f32 {
     match node.attrs.get(key) {
         None => default,
         Some(value) => match value.parse::<f32>() {

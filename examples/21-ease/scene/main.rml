@@ -1,0 +1,20 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <CubicValueInterpolator name="ease" x1="0.42" y1="0" x2="0.58" y2="1"/>
+    <ElasticInterpolator name="spring" easing="easeOut" amplitude="1" period="0.3"/>
+    <Shape name="Dot" x="70" y="200">
+      <Ellipse width="70" height="70"/>
+      <Fill><SolidColor colorValue="FFFF5533"/></Fill>
+    </Shape>
+    <LinearAnimation name="slide" fps="60" duration="60" loop="oneshot" workStart="0" workEnd="60" enableWorkArea="true">
+      <KeyedObject object="Dot">
+        <KeyedProperty property="x">
+          <KeyFrameDouble frame="0" value="70" interpolation="hold"/>
+          <KeyFrameDouble frame="15" value="140" interpolation="linear"/>
+          <KeyFrameDouble frame="30" value="220" interpolation="cubic" interpolator="ease"/>
+          <KeyFrameDouble frame="60" value="330" interpolation="elastic" interpolator="spring"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

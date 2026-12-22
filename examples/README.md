@@ -22,3 +22,7 @@ Each folder is a text project. Rebuild the picture with the commands in that fol
 - [18-slide](18-slide/README.md)
 - [19-pulse](19-pulse/README.md)
 - [20-bounce](20-bounce/README.md)
+- [21-ease](21-ease/README.md)
+- [22-click](22-click/README.md)
+- [23-keys](23-keys/README.md)
+- [24-rig](24-rig/README.md)

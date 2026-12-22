@@ -39,6 +39,16 @@ extern "C" {
     fn rive_stack_seek(player: *mut RawPlayer, seconds: f32) -> c_int;
     fn rive_stack_apply_animation(player: *mut RawPlayer, name: *const c_char, seconds: f32) -> c_int;
     fn rive_stack_pointer(player: *mut RawPlayer, action: c_int, x: f32, y: f32) -> c_int;
+    fn rive_stack_key(player: *mut RawPlayer, key: c_int, modifiers: c_int, pressed: c_int) -> c_int;
+    fn rive_stack_gamepad_connect(player: *mut RawPlayer, device: c_int) -> c_int;
+    fn rive_stack_gamepad_change(
+        player: *mut RawPlayer,
+        device: c_int,
+        kind: c_int,
+        index: c_int,
+        value: f32,
+    ) -> c_int;
+    fn rive_stack_gamepad_disconnect(player: *mut RawPlayer, device: c_int) -> c_int;
     fn rive_stack_advance_scene(player: *mut RawPlayer, seconds: f32) -> c_int;
     fn rive_stack_draw_rgba(
         player: *mut RawPlayer,
@@ -206,6 +216,56 @@ impl NativePlayer {
             })
         } else {
             Ok(ok == 2)
+        }
+    }
+
+    pub fn key(&mut self, key: i32, modifiers: i32, pressed: bool) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_key(self.raw, key, modifiers, i32::from(pressed)) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("key input failed"),
+            })
+        }
+    }
+
+    pub fn gamepad_connect(&mut self, device: i32) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_gamepad_connect(self.raw, device) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("gamepad connect failed"),
+            })
+        }
+    }
+
+    pub fn gamepad_change(
+        &mut self,
+        device: i32,
+        kind: i32,
+        index: i32,
+        value: f32,
+    ) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_gamepad_change(self.raw, device, kind, index, value) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("gamepad input failed"),
+            })
+        }
+    }
+
+    pub fn gamepad_disconnect(&mut self, device: i32) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_gamepad_disconnect(self.raw, device) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("gamepad disconnect failed"),
+            })
         }
     }
 

@@ -121,3 +121,27 @@ Project: `examples/19-pulse`.
 ![20-bounce](../examples/20-bounce/sheet.png)
 
 Project: `examples/20-bounce`.
+
+## 21-ease
+
+![21-ease](../examples/21-ease/sheet.png)
+
+Project: `examples/21-ease`.
+
+## 22-click
+
+![22-click](../examples/22-click/preview.png)
+
+Project: `examples/22-click`. The picture is the frame after a click.
+
+## 23-keys
+
+![23-keys](../examples/23-keys/preview.png)
+
+Project: `examples/23-keys`. The picture is the frame after `key down space`.
+
+## 24-rig
+
+![24-rig](../examples/24-rig/preview.png)
+
+Project: `examples/24-rig`.

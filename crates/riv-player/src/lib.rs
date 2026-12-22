@@ -82,6 +82,40 @@ impl Player {
         self.native.advance_scene(seconds)
     }
 
+    pub fn key(&mut self, key: i32, modifiers: i32, pressed: bool) -> Result<(), RuntimeError> {
+        self.native.key(key, modifiers, pressed)
+    }
+
+    pub fn gamepad_connect(&mut self, device: i32) -> Result<(), RuntimeError> {
+        self.native.gamepad_connect(device)
+    }
+
+    pub fn gamepad_change(
+        &mut self,
+        device: i32,
+        kind: i32,
+        index: i32,
+        value: f32,
+    ) -> Result<(), RuntimeError> {
+        self.native.gamepad_change(device, kind, index, value)
+    }
+
+    pub fn gamepad_disconnect(&mut self, device: i32) -> Result<(), RuntimeError> {
+        self.native.gamepad_disconnect(device)
+    }
+
+    pub fn has_state_machine(&self) -> bool {
+        read_riv(&self.bytes)
+            .map(|file| file.objects.iter().any(|object| object.type_key == 53))
+            .unwrap_or(false)
+    }
+
+    pub fn has_animation(&self) -> bool {
+        read_riv(&self.bytes)
+            .map(|file| file.objects.iter().any(|object| object.type_key == 31))
+            .unwrap_or(false)
+    }
+
     pub fn draw_held(
         &mut self,
         width: u32,

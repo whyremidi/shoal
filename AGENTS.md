@@ -11,7 +11,8 @@ This repository is Shoal. It authors and plays `.riv` files. It is not official 
 5. `shoal screenshot <project> --output out.png`
 6. For motion, `shoal sheet <project> --output sheet.png --animation <name>`
 7. For a pointer, `shoal drive <project> --script drive.txt --output frame.png --format=json` and read `result.hit` and `result.hitName`.
-8. `shoal schema Ellipse --format=json` lists a Phase 2 type.
+8. For keys, `drive.txt` may use `key down|up <name>` and `gamepad connect|button|axis|disconnect`. A keyboard or gamepad listener needs `FocusData` on its target.
+9. `shoal schema StateMachine --format=json` lists a Phase 3 type. The Phase 3 contract is `docs/interfaces/phase-3.md`.
 
 A clean verify does not prove the frame looks right. Look at the PNG.
 
@@ -25,6 +26,7 @@ A clean verify does not prove the frame looks right. Look at the PNG.
 
 - Spec: `docs/spec.md`
 - Phase 2 contract: `docs/interfaces/phase-2.md`
+- Phase 3 contract: `docs/interfaces/phase-3.md`
 - Docs site contract: `docs/docs-site.md`
 - Examples: `examples/`
 
@@ -34,4 +36,4 @@ A clean verify does not prove the frame looks right. Look at the PNG.
 - Do not insert a splash, watermark, or Rive branding.
 - Do not forge signatures.
 - Export is deterministic.
-- State machines, bones, and listeners are Phase 3. Phase 2 can author drawing, text, assets, and a short linear timeline for docs examples.
+- Phase 3 authors timelines with cubic and elastic keys, state machines, listeners, bones, meshes, joysticks, and constraints. Layout, data binding, and full focus stay later phases.

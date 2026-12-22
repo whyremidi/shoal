@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0
+
+Phase 3.
+
+- Cubic, elastic, hold, and linear timeline keys, plus work area, nested animation, and keyed `length` and `drawableFlags`.
+- State machines, inputs, layers, transitions, conditions, blends, listeners, and bool, number, trigger, align, and fire-event actions.
+- Bones, skins, weights, meshes, joysticks, and IK, distance, transform, translation, scale, rotation, and follow-path constraints.
+- `drive` sends keyboard and gamepad input. A file with a state machine advances that machine when `time` or `sheet` names no animation.
+- Phase 1 starter export bytes and Phase 2 pointer `drive` stay the same.
+
+## 0.2.0
+
+Phase 2.
+
+- Drawing, text, assets, nested artboards, and a short linear timeline.
+- `sheet`, pointer `drive`, and `preview`.
+- Docs examples and the agent loop.
+
 ## 0.1.0-alpha.1
 
 Phase 1 alpha.

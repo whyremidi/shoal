@@ -6,6 +6,7 @@
 
 - [Spec](docs/spec.md): scope, CLI contract, and phases
 - [Phase 2 interfaces](docs/interfaces/phase-2.md): RML, sheet, drive, preview
+- [Phase 3 interfaces](docs/interfaces/phase-3.md): timelines, state machines, listeners, rigs, keyboard, and gamepad
 - [Docs site](docs/docs-site.md): Diátaxis pages, llms.txt, and GitHub Pages
 - [Agent notes](AGENTS.md): the verify, screenshot, and sheet loop
 - [Examples](examples/README.md): visual projects an agent can rebuild

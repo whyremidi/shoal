@@ -17,8 +17,9 @@ This folder is a text project for `shoal`. It is not official Rive.
 4. `shoal export <project> --output out.riv`
 5. `shoal screenshot <project> --output out.png`
 6. `shoal sheet <project> --output sheet.png --animation slide`
+7. For input, `shoal drive <project> --script drive.txt --output frame.png --format=json`
 
-A clean verify does not prove the frame looks right.
+A clean verify does not prove the frame looks right. Keyboard and gamepad listeners need `FocusData` on the target. The Phase 3 contract is in the Shoal repository at `docs/interfaces/phase-3.md`.
 
 ## Commands
 

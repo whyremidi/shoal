@@ -20,4 +20,19 @@ shoal preview demo --set Color colorValue FF00AA00 --save
 shoal drive demo --script drive.txt --output frame.png
 ```
 
-`drive.txt` lines are `time`, `pointer move`, `pointer down`, and `pointer up`.
+`drive.txt` lines are `time`, `pointer move`, `pointer down`, and `pointer up`. A click listener fires on pointer up.
+
+## Drive a key or a gamepad
+
+```text
+key down space
+time 0.3
+```
+
+```text
+gamepad connect 0
+gamepad button 0 0 down
+time 0.3
+```
+
+The listener target needs `FocusData`. When `--animation` is omitted and the file has a state machine, `time` advances that machine.

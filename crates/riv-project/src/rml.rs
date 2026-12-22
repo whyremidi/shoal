@@ -68,6 +68,57 @@ const KNOWN_TYPES: &[&str] = &[
     "KeyedObject",
     "KeyedProperty",
     "KeyFrameDouble",
+    "CubicInterpolator",
+    "CubicValueInterpolator",
+    "ElasticInterpolator",
+    "StateMachine",
+    "StateMachineNumber",
+    "StateMachineBool",
+    "StateMachineTrigger",
+    "StateMachineLayer",
+    "EntryState",
+    "AnyState",
+    "ExitState",
+    "AnimationState",
+    "BlendState1DInput",
+    "BlendAnimation1D",
+    "BlendStateDirect",
+    "BlendAnimationDirect",
+    "StateTransition",
+    "TransitionBoolCondition",
+    "TransitionNumberCondition",
+    "TransitionTriggerCondition",
+    "StateMachineListener",
+    "ListenerInputType",
+    "ListenerInputTypeKeyboard",
+    "KeyboardInput",
+    "ListenerInputTypeGamepad",
+    "GamepadInput",
+    "ListenerInputTypeEvent",
+    "ListenerBoolChange",
+    "ListenerNumberChange",
+    "ListenerTriggerChange",
+    "ListenerAlignTarget",
+    "ListenerFireEvent",
+    "RootBone",
+    "Bone",
+    "Skin",
+    "Tendon",
+    "Weight",
+    "IKConstraint",
+    "DistanceConstraint",
+    "TransformConstraint",
+    "TranslationConstraint",
+    "ScaleConstraint",
+    "RotationConstraint",
+    "FollowPathConstraint",
+    "Mesh",
+    "MeshVertex",
+    "Joystick",
+    "NestedLinearAnimation",
+    "NestedStateMachine",
+    "Event",
+    "FocusData",
 ];
 
 pub fn parse_project_rml(project: &Path) -> ParsedScene {
@@ -228,7 +279,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
     matches!(
         (ty, key),
         ("Rive", "version" | "kind")
-            | ("Artboard", "width" | "height" | "originX" | "originY")
+            | ("Artboard", "width" | "height" | "originX" | "originY" | "defaultStateMachine")
             | (
                 "Shape" | "Node" | "Group" | "Solo" | "Image" | "Text" | "NestedArtboard" | "TextInput",
                 "x" | "y" | "rotation" | "scaleX" | "scaleY" | "opacity"
@@ -267,10 +318,38 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("TextInput", "text" | "width" | "height")
             | ("Svg" | "Psd", "asset" | "x" | "y")
             | ("Solo", "active")
-            | ("LinearAnimation", "fps" | "duration" | "speed" | "loop")
+            | ("LinearAnimation", "fps" | "duration" | "speed" | "loop" | "workStart" | "workEnd" | "enableWorkArea")
             | ("KeyedObject", "object")
             | ("KeyedProperty", "property")
-            | ("KeyFrameDouble", "frame" | "value" | "interpolation")
+            | ("KeyFrameDouble", "frame" | "value" | "interpolation" | "interpolator")
+            | ("CubicInterpolator" | "CubicValueInterpolator", "x1" | "y1" | "x2" | "y2")
+            | ("ElasticInterpolator", "easing" | "amplitude" | "period")
+            | ("StateMachineNumber" | "StateMachineBool", "value")
+            | ("AnimationState", "animation")
+            | ("BlendState1DInput", "input")
+            | ("BlendAnimation1D", "animation" | "value")
+            | ("BlendAnimationDirect", "animation" | "input" | "mix")
+            | ("StateTransition", "to" | "duration" | "exitTime" | "durationIsPercentage" | "exitTimeIsPercentage" | "interpolator")
+            | ("TransitionBoolCondition" | "TransitionTriggerCondition", "input" | "value")
+            | ("TransitionNumberCondition", "input" | "op" | "value")
+            | ("StateMachineListener", "target" | "listener" | "key" | "phase" | "kind" | "index" | "event")
+            | ("ListenerBoolChange" | "ListenerNumberChange" | "ListenerTriggerChange", "input" | "value")
+            | ("ListenerAlignTarget", "target" | "preserveOffset")
+            | ("ListenerFireEvent" | "ListenerInputTypeEvent", "event")
+            | ("RootBone", "x" | "y" | "length" | "rotation")
+            | ("Bone", "length" | "rotation")
+            | ("Tendon", "bone")
+            | ("Weight", "weights" | "bones")
+            | ("IKConstraint", "target" | "strength" | "parentBoneCount" | "invert")
+            | ("DistanceConstraint", "target" | "strength" | "distance")
+            | ("TransformConstraint" | "TranslationConstraint" | "ScaleConstraint" | "RotationConstraint", "target" | "strength")
+            | ("FollowPathConstraint", "target" | "strength" | "distance" | "orient")
+            | ("Mesh", "triangles")
+            | ("MeshVertex", "x" | "y" | "u" | "v")
+            | ("Joystick", "x" | "y" | "width" | "height" | "originX" | "originY" | "xAnimation" | "yAnimation" | "handleSource")
+            | ("NestedLinearAnimation", "animation" | "artboard" | "mix")
+            | ("NestedStateMachine", "animation" | "artboard")
+            | ("FocusData", "canFocus")
     )
 }
 

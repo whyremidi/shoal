@@ -130,7 +130,7 @@ Binary name: `shoal`. Do not name the binary `rive`.
 | `import` | Read a `.riv` into the text project, preserving unknown data | Phase 1 |
 | `preview` | Open the minimal editor on the project | Phase 2 |
 | `sheet` | Render a contact sheet of frames across a timeline or state machine | Phase 2 |
-| `drive` | Apply pointer, touch, key, gamepad, semantic action, data set, and time advance, then capture | Phase 2 for pointer and time; later phases add the remaining input kinds |
+| `drive` | Apply pointer, touch, key, gamepad, semantic action, data set, and time advance, then capture | Phase 3 for pointer, time, key, and gamepad; later phases add the remaining input kinds |
 | `data-dump` | Write bound view-model values as JSON | Phase 4 |
 | `semantics` | Write the accessibility tree as JSON | Phase 4 |
 | `render-audio` | Write script or timeline audio as WAV, with no audio device | Phase 4 |
@@ -372,7 +372,7 @@ Phase 1 plays imported files that use later features when the MIT runtime can pl
 
 Adds authoring for the drawing, text, and asset rows that Phase 1 does not cover. Ships the minimal editor. CLI `sheet` and `drive` work for pointer and time. `preview` opens the editor. Phase 1 commands keep working.
 
-The Phase 2 contract is [interfaces/phase-2.md](interfaces/phase-2.md). Docs examples may author a short linear timeline so a contact sheet can show motion. State machines, listeners, bones, and rigs stay Phase 3.
+The Phase 2 contract is [interfaces/phase-2.md](interfaces/phase-2.md). Docs examples may author a short linear timeline so a contact sheet can show motion. State machines, listeners, bones, and rigs are Phase 3.
 
 ## Documentation
 

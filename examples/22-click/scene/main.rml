@@ -1,0 +1,43 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400" defaultStateMachine="Main">
+    <Shape name="Dot" x="80" y="200">
+      <Ellipse width="120" height="120"/>
+      <Fill><SolidColor colorValue="FF3366FF"/></Fill>
+    </Shape>
+    <LinearAnimation name="idle" fps="60" duration="30" loop="loop">
+      <KeyedObject object="Dot">
+        <KeyedProperty property="x">
+          <KeyFrameDouble frame="0" value="80"/>
+          <KeyFrameDouble frame="30" value="80"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="moved" fps="60" duration="30" loop="oneshot">
+      <KeyedObject object="Dot">
+        <KeyedProperty property="x">
+          <KeyFrameDouble frame="0" value="80"/>
+          <KeyFrameDouble frame="30" value="300"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <StateMachine name="Main">
+      <StateMachineBool name="pressed" value="false"/>
+      <StateMachineLayer name="Layer">
+        <EntryState name="Entry">
+          <StateTransition to="Idle"/>
+        </EntryState>
+        <AnyState name="Any"/>
+        <ExitState name="Exit"/>
+        <AnimationState name="Idle" animation="idle">
+          <StateTransition to="Moved">
+            <TransitionBoolCondition input="pressed" value="true"/>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState name="Moved" animation="moved"/>
+      </StateMachineLayer>
+      <StateMachineListener target="Dot" listener="click">
+        <ListenerBoolChange input="pressed" value="true"/>
+      </StateMachineListener>
+    </StateMachine>
+  </Artboard>
+</Rive>

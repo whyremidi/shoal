@@ -34,6 +34,10 @@ int rive_stack_advance(void*, float) { return 0; }
 int rive_stack_seek(void*, float) { return 0; }
 int rive_stack_apply_animation(void*, const char*, float) { return 0; }
 int rive_stack_pointer(void*, int, float, float) { return 0; }
+int rive_stack_key(void*, int, int, int) { return 0; }
+int rive_stack_gamepad_connect(void*, int) { return 0; }
+int rive_stack_gamepad_change(void*, int, int, int, float) { return 0; }
+int rive_stack_gamepad_disconnect(void*, int) { return 0; }
 int rive_stack_advance_scene(void*, float) { return 0; }
 int rive_stack_draw_rgba(void*, uint32_t, uint32_t, uint32_t, float, uint8_t*, char* err, size_t err_len)
 {

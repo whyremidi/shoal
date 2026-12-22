@@ -1,6 +1,9 @@
 #include "rive/animation/linear_animation_instance.hpp"
 #include "rive/animation/state_machine_instance.hpp"
 #include "rive/artboard.hpp"
+#include "rive/input/focus_manager.hpp"
+#include "rive/input/focusable.hpp"
+#include "rive/input/gamepad_snapshot.hpp"
 #include "rive/assets/file_asset.hpp"
 #include "rive/component.hpp"
 #include "rive/file.hpp"
@@ -10,6 +13,7 @@
 #include "rive/math/aabb.hpp"
 #include "rive/renderer.hpp"
 #include "rive/scene.hpp"
+#include "rive/span.hpp"
 #include "rive/simple_array.hpp"
 #include "utils/no_op_factory.hpp"
 #include "utils/no_op_renderer.hpp"
@@ -467,7 +471,9 @@ int rive_stack_ensure_machine(Player* player)
     {
         return 0;
     }
-    player->machine = player->artboard->stateMachineAt(0);
+    int index = player->artboard->defaultStateMachineIndex();
+    player->machine = index >= 0 ? player->artboard->stateMachineAt(static_cast<size_t>(index))
+                                 : player->artboard->stateMachineAt(0);
     if (!player->machine)
     {
         return 0;
@@ -531,6 +537,100 @@ int rive_stack_hit_name(const void* raw, char* out, size_t out_len)
     }
     std::snprintf(out, out_len, "%s", player->hitName.c_str());
     return 1;
+}
+
+static void focus_if_needed(Player* player)
+{
+    if (!player->machine)
+    {
+        return;
+    }
+    FocusManager* manager = player->machine->focusManager();
+    if (manager && manager->primaryFocus() == nullptr)
+    {
+        player->machine->focusNext();
+    }
+}
+
+static rive::Key parse_key(int key)
+{
+    return static_cast<rive::Key>(static_cast<uint16_t>(key));
+}
+
+int rive_stack_key(void* raw, int key, int modifiers, int pressed)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
+    File::deterministicMode = true;
+    if (!rive_stack_ensure_machine(player))
+    {
+        return 0;
+    }
+    focus_if_needed(player);
+    player->machine->keyInput(
+        parse_key(key),
+        static_cast<rive::KeyModifiers>(static_cast<uint8_t>(modifiers)),
+        pressed != 0,
+        false);
+    player->machine->advanceAndApply(0.0f);
+    player->holdPose = true;
+    return 1;
+}
+
+int rive_stack_gamepad_connect(void* raw, int device)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !rive_stack_ensure_machine(player))
+    {
+        return 0;
+    }
+    focus_if_needed(player);
+    GamepadSnapshot snapshot;
+    snapshot.deviceId = device;
+    snapshot.buttonValues.assign(32, 0.0f);
+    snapshot.axes.assign(16, 0.0f);
+    snapshot.mapping = GamepadMappingKind::standard;
+    bool needsAdvance = false;
+    GamepadInputResult result = player->machine->gamepadConnected(snapshot, &needsAdvance);
+    player->machine->advanceAndApply(0.0f);
+    player->holdPose = true;
+    return result == GamepadInputResult::success ? 1 : 0;
+}
+
+int rive_stack_gamepad_change(void* raw, int device, int kind, int index, float value)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !rive_stack_ensure_machine(player))
+    {
+        return 0;
+    }
+    focus_if_needed(player);
+    GamepadInputChange change;
+    change.kind = kind == 1 ? GamepadInputChangeKind::axis : GamepadInputChangeKind::button;
+    change.index = static_cast<uint8_t>(index);
+    change.value = value;
+    bool needsAdvance = false;
+    GamepadInputResult result = player->machine->gamepadInputChanged(device, Span<const GamepadInputChange>(&change, 1), &needsAdvance);
+    player->machine->advanceAndApply(0.0f);
+    player->holdPose = true;
+    return result == GamepadInputResult::success ? 1 : 0;
+}
+
+int rive_stack_gamepad_disconnect(void* raw, int device)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !rive_stack_ensure_machine(player))
+    {
+        return 0;
+    }
+    bool needsAdvance = false;
+    GamepadInputResult result = player->machine->gamepadDisconnected(device, &needsAdvance);
+    player->machine->advanceAndApply(0.0f);
+    player->holdPose = true;
+    return result == GamepadInputResult::success ? 1 : 0;
 }
 
 int rive_stack_advance_scene(void* raw, float seconds)
