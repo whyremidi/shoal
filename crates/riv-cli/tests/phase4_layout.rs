@@ -427,12 +427,15 @@ fn fit_mode_layout_is_present_at_runtime() {
     let mid_left = pixel(&pixels, width, 40, 100);
     let mid_right = pixel(&pixels, width, 160, 100);
     assert!(
-        near(top_left, LEFT) && near(mid_left, LEFT),
-        "fit layout should resize the artboard to the viewport so the left child fills the left half, got top {top_left:?} mid {mid_left:?}"
+        near(top_left, LEFT) && near(mid_left, LEFT) && near(top_right, LEFT) && near(mid_right, LEFT),
+        "fit layout should resize the artboard to the 200x200 viewport; the fixed 200px left child then fills that artboard, got top-left {top_left:?} top-right {top_right:?} mid-left {mid_left:?} mid-right {mid_right:?}"
     );
     assert!(
-        near(top_right, RIGHT) && near(mid_right, RIGHT),
-        "fit layout should resize the artboard to the viewport so the right child fills the right half, got top {top_right:?} mid {mid_right:?}"
+        !near(top_left, RIGHT)
+            && !near(top_right, RIGHT)
+            && !near(mid_left, RIGHT)
+            && !near(mid_right, RIGHT),
+        "fixed 200px children must not shrink to split the resized 200x200 viewport"
     );
     assert!(
         !near(top_left, FRAME_CLEAR) && !near(top_right, FRAME_CLEAR),
