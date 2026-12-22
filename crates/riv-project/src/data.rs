@@ -344,11 +344,11 @@ fn compile_bindable(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
         "BindablePropertyColor" => (475, 638, "color"),
         "BindablePropertyTrigger" => (503, 686, "uint"),
         "BindablePropertyInteger" => (567, 686, "uint"),
-        "BindablePropertyAsset" => (588, 824, "uint"),
+        "BindablePropertyAsset" => (588, 823, "uint"),
         "BindablePropertyList" => (590, 835, "bytes"),
         "BindablePropertyId" => (596, 823, "uint"),
-        "BindablePropertyArtboard" => (597, 846, "uint"),
-        "BindablePropertyViewModel" => (662, 577, "uint"),
+        "BindablePropertyArtboard" => (597, 823, "uint"),
+        "BindablePropertyViewModel" => (662, 823, "uint"),
         _ => (9, 0, "none"),
     };
     let mut object = RivObject::new(type_key);
@@ -1210,10 +1210,7 @@ fn bind_property_key(target: &str, property: &str) -> Option<u16> {
         ("BindablePropertyColor", "propertyValue") => 638,
         ("BindablePropertyEnum", "propertyValue") => 637,
         ("BindablePropertyTrigger" | "BindablePropertyInteger", "propertyValue") => 686,
-        ("BindablePropertyAsset", "propertyValue") => 823,
-        ("BindablePropertyId", "propertyValue") => 823,
-        ("BindablePropertyArtboard", "propertyValue") => 846,
-        ("BindablePropertyViewModel", "propertyValue") => 577,
+        ("BindablePropertyAsset" | "BindablePropertyId" | "BindablePropertyArtboard" | "BindablePropertyViewModel", "propertyValue") => 823,
         _ => return None,
     })
 }
