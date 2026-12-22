@@ -27,5 +27,6 @@ png = "=0.17.16"
 assert_cmd = "2.0"
 predicates = "3.1"
 png = "=0.17.16"
+riv-format = { path = "../riv-format" }
 riv-player = { path = "../riv-player" }
 serde_json = "1"
