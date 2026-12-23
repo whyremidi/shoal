@@ -1,0 +1,17 @@
+<Rive version="1" kind="fragment">
+  <AudioAsset name="beep" asset="beep.wav" volume="1"/>
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Dot" x="200" y="200">
+      <Ellipse width="80" height="80"/>
+      <Fill><SolidColor colorValue="FF3366FF"/></Fill>
+    </Shape>
+    <AudioEvent name="Beep" asset="beep.wav"/>
+    <LinearAnimation name="tone" fps="60" duration="30" loop="oneshot">
+      <KeyedObject object="Beep">
+        <KeyedProperty property="trigger">
+          <KeyFrameCallback frame="1"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

@@ -7,14 +7,34 @@
 #include "rive/input/focusable.hpp"
 #include "rive/input/gamepad_snapshot.hpp"
 #include "rive/input/scene_keys.hpp"
-#include "rive/semantic/semantic_manager.hpp"
-#include "rive/semantic/semantic_role.hpp"
 #include "rive/assets/file_asset.hpp"
 #include "rive/component.hpp"
 #include "rive/file.hpp"
 #include "rive/file_asset_loader.hpp"
 #include "rive/viewmodel/viewmodel.hpp"
 #include "rive/viewmodel/viewmodel_instance.hpp"
+#include "rive/viewmodel/viewmodel_property.hpp"
+#include "rive/viewmodel/viewmodel_instance_number.hpp"
+#include "rive/viewmodel/viewmodel_instance_string.hpp"
+#include "rive/viewmodel/viewmodel_instance_boolean.hpp"
+#include "rive/viewmodel/viewmodel_instance_color.hpp"
+#include "rive/viewmodel/viewmodel_instance_enum.hpp"
+#include "rive/viewmodel/viewmodel_instance_trigger.hpp"
+#include "rive/viewmodel/viewmodel_property_trigger.hpp"
+#include "rive/viewmodel/viewmodel_instance_viewmodel.hpp"
+#include "rive/viewmodel/viewmodel_instance_list.hpp"
+#include "rive/viewmodel/viewmodel_instance_list_item.hpp"
+#include "rive/viewmodel/viewmodel_instance_asset_image.hpp"
+#include "rive/viewmodel/viewmodel_instance_asset_font.hpp"
+#include "rive/viewmodel/viewmodel_instance_asset_blob.hpp"
+#include "rive/viewmodel/viewmodel_instance_artboard.hpp"
+#include "rive/viewmodel/runtime/viewmodel_instance_runtime.hpp"
+#include "rive/semantic/semantic_manager.hpp"
+#include "rive/semantic/semantic_node.hpp"
+#include "rive/semantic/semantic_role.hpp"
+#include "rive/semantic/semantic_snapshot.hpp"
+#include "rive/animation/semantic_listener_group.hpp"
+#include "rive/assets/image_asset.hpp"
 #include "rive/hit_info.hpp"
 #include "rive/layout.hpp"
 #include "rive/math/aabb.hpp"
@@ -37,13 +57,19 @@
 #include <EGL/eglext.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <memory>
+#include <sstream>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 using namespace rive;
@@ -73,8 +99,11 @@ struct Player
     rcp<FileAssetLoader> loader;
     rcp<AudioEngine> audio;
     std::vector<std::string> events;
+    rcp<ViewModelInstance> boundInstance;
+    std::string boundViewModel;
+    std::string boundInstanceName;
+    std::string json;
     SceneKeys keys;
-    std::string semanticsJson;
     bool sawFocus = false;
     bool focusCleared = false;
 };
@@ -117,6 +146,43 @@ static void harvest_events(Player* player)
     }
 }
 
+static void ensure_missing_triggers(ViewModelInstance* instance)
+{
+    if (!instance || !instance->viewModel())
+    {
+        return;
+    }
+    uint32_t property_id = 0;
+    for (ViewModelProperty* property : instance->viewModel()->properties())
+    {
+        ViewModelInstanceValue* value = property ? instance->propertyValue(property->name()) : nullptr;
+        if (property && !value && property->is<ViewModelPropertyTrigger>())
+        {
+            auto* trigger = new ViewModelInstanceTrigger();
+            trigger->viewModelProperty(property);
+            trigger->viewModelPropertyId(property_id);
+            instance->addValue(trigger);
+            value = trigger;
+        }
+        if (value && value->is<ViewModelInstanceViewModel>())
+        {
+            auto nested = value->as<ViewModelInstanceViewModel>()->referenceViewModelInstance();
+            ensure_missing_triggers(nested.get());
+        }
+        else if (value && value->is<ViewModelInstanceList>())
+        {
+            for (auto& item : value->as<ViewModelInstanceList>()->listItems())
+            {
+                if (item)
+                {
+                    ensure_missing_triggers(item->viewModelInstance().get());
+                }
+            }
+        }
+        ++property_id;
+    }
+}
+
 void bind_default_view_model(Player* player)
 {
     if (!player || !player->file || !player->artboard)
@@ -135,15 +201,475 @@ void bind_default_view_model(Player* player)
             player->artboard->setGlobalViewModelInstance(viewModel->name(), global);
         }
     }
-    auto instance = player->file->createDefaultViewModelInstance(player->artboard.get());
+    auto instance = player->boundInstance;
+    if (!instance)
+    {
+        instance = player->file->createDefaultViewModelInstance(player->artboard.get());
+        player->boundInstance = instance;
+        if (instance)
+        {
+            player->boundInstanceName = instance->name();
+            if (instance->viewModel())
+            {
+                player->boundViewModel = instance->viewModel()->name();
+            }
+        }
+        else
+        {
+            player->boundInstanceName.clear();
+            player->boundViewModel.clear();
+        }
+    }
     if (!instance)
     {
         return;
     }
+    ensure_missing_triggers(instance.get());
     player->artboard->bindViewModelInstance(instance);
     if (player->machine)
     {
         player->machine->bindViewModelInstance(instance);
+    }
+}
+
+static std::string json_escape(const std::string& value)
+{
+    std::string out;
+    out.reserve(value.size());
+    for (unsigned char ch : value)
+    {
+        switch (ch)
+        {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (ch < 0x20)
+                {
+                    char buf[8];
+                    std::snprintf(buf, sizeof(buf), "\\u%04x", ch);
+                    out += buf;
+                }
+                else
+                {
+                    out += static_cast<char>(ch);
+                }
+                break;
+        }
+    }
+    return out;
+}
+
+static std::string color_hex(int value)
+{
+    char buf[9];
+    std::snprintf(buf, sizeof(buf), "%08X", static_cast<unsigned int>(value));
+    return buf;
+}
+
+static const char* semantic_role_name(uint32_t role)
+{
+    switch (static_cast<SemanticRole>(role))
+    {
+        case SemanticRole::button: return "button";
+        case SemanticRole::link: return "link";
+        case SemanticRole::checkbox: return "checkbox";
+        case SemanticRole::switchControl: return "switchControl";
+        case SemanticRole::slider: return "slider";
+        case SemanticRole::textField: return "textField";
+        case SemanticRole::text: return "text";
+        case SemanticRole::image: return "image";
+        case SemanticRole::group: return "group";
+        case SemanticRole::list: return "list";
+        case SemanticRole::listItem: return "listItem";
+        case SemanticRole::tab: return "tab";
+        case SemanticRole::tabList: return "tabList";
+        case SemanticRole::dialog: return "dialog";
+        case SemanticRole::alertDialog: return "alertDialog";
+        case SemanticRole::radioGroup: return "radioGroup";
+        case SemanticRole::radioButton: return "radioButton";
+        default: return "none";
+    }
+}
+
+static void append_json_value(std::ostringstream& out, ViewModelInstance* instance, const std::string& path);
+
+static void append_dump_entry(
+    std::ostringstream& out,
+    bool& first,
+    const std::string& path,
+    const char* type,
+    const std::string& value_json)
+{
+    if (!first)
+    {
+        out << ",";
+    }
+    first = false;
+    out << "{\"path\":\"" << json_escape(path) << "\",\"type\":\"" << type << "\",\"value\":" << value_json << "}";
+}
+
+static void dump_instance_values(
+    std::ostringstream& out,
+    bool& first,
+    ViewModelInstance* instance,
+    const std::string& prefix)
+{
+    if (!instance || !instance->viewModel())
+    {
+        return;
+    }
+    for (ViewModelProperty* property : instance->viewModel()->properties())
+    {
+        if (!property)
+        {
+            continue;
+        }
+        std::string path = prefix.empty() ? property->name() : prefix + "/" + property->name();
+        ViewModelInstanceValue* value = instance->propertyValue(property->name());
+        if (!value)
+        {
+            continue;
+        }
+        if (value->is<ViewModelInstanceNumber>())
+        {
+            std::ostringstream number;
+            number << value->as<ViewModelInstanceNumber>()->propertyValue();
+            append_dump_entry(out, first, path, "number", number.str());
+        }
+        else if (value->is<ViewModelInstanceString>())
+        {
+            append_dump_entry(
+                out,
+                first,
+                path,
+                "string",
+                "\"" + json_escape(value->as<ViewModelInstanceString>()->propertyValue()) + "\"");
+        }
+        else if (value->is<ViewModelInstanceBoolean>())
+        {
+            append_dump_entry(
+                out,
+                first,
+                path,
+                "boolean",
+                value->as<ViewModelInstanceBoolean>()->propertyValue() ? "true" : "false");
+        }
+        else if (value->is<ViewModelInstanceColor>())
+        {
+            append_dump_entry(
+                out,
+                first,
+                path,
+                "color",
+                "\"" + color_hex(value->as<ViewModelInstanceColor>()->propertyValue()) + "\"");
+        }
+        else if (value->is<ViewModelInstanceEnum>())
+        {
+            ViewModelInstanceRuntime runtime(ref_rcp(instance));
+            std::string enum_value;
+            if (auto* runtime_enum = runtime.propertyEnum(property->name()))
+            {
+                enum_value = runtime_enum->value();
+            }
+            append_dump_entry(out, first, path, "enum", "\"" + json_escape(enum_value) + "\"");
+        }
+        else if (value->is<ViewModelInstanceTrigger>())
+        {
+            append_dump_entry(
+                out,
+                first,
+                path,
+                "trigger",
+                value->as<ViewModelInstanceTrigger>()->propertyValue() == 0 ? "false" : "true");
+        }
+        else if (value->is<ViewModelInstanceViewModel>())
+        {
+            auto nested = value->as<ViewModelInstanceViewModel>()->referenceViewModelInstance();
+            std::string nested_name;
+            if (nested && nested->viewModel())
+            {
+                nested_name = nested->viewModel()->name();
+            }
+            append_dump_entry(out, first, path, "viewModel", "\"" + json_escape(nested_name) + "\"");
+            dump_instance_values(out, first, nested.get(), path);
+        }
+        else if (value->is<ViewModelInstanceList>())
+        {
+            auto* list = value->as<ViewModelInstanceList>();
+            std::ostringstream items;
+            items << "[";
+            bool item_first = true;
+            uint32_t index = 0;
+            for (auto& item : list->listItems())
+            {
+                if (!item)
+                {
+                    ++index;
+                    continue;
+                }
+                auto nested = item->viewModelInstance();
+                std::string nested_name;
+                if (nested && nested->viewModel())
+                {
+                    nested_name = nested->viewModel()->name();
+                }
+                if (!item_first)
+                {
+                    items << ",";
+                }
+                item_first = false;
+                items << "{\"path\":\"" << json_escape(path + "/" + std::to_string(index))
+                      << "\",\"type\":\"viewModel\",\"value\":\"" << json_escape(nested_name) << "\"}";
+                ++index;
+            }
+            items << "]";
+            append_dump_entry(out, first, path, "list", items.str());
+            index = 0;
+            for (auto& item : list->listItems())
+            {
+                if (item)
+                {
+                    dump_instance_values(out, first, item->viewModelInstance().get(), path + "/" + std::to_string(index));
+                }
+                ++index;
+            }
+        }
+        else if (value->is<ViewModelInstanceAssetImage>())
+        {
+            auto asset = value->as<ViewModelInstanceAssetImage>()->asset();
+            append_dump_entry(
+                out,
+                first,
+                path,
+                "image",
+                "\"" + json_escape(asset ? asset->name() : "") + "\"");
+        }
+        else if (value->is<ViewModelInstanceAssetFont>())
+        {
+            auto asset = value->as<ViewModelInstanceAssetFont>()->asset();
+            append_dump_entry(
+                out,
+                first,
+                path,
+                "font",
+                "\"" + json_escape(asset ? asset->name() : "") + "\"");
+        }
+        else if (value->is<ViewModelInstanceAssetBlob>())
+        {
+            auto asset = value->as<ViewModelInstanceAssetBlob>()->asset();
+            append_dump_entry(
+                out,
+                first,
+                path,
+                "blob",
+                "\"" + json_escape(asset ? asset->name() : "") + "\"");
+        }
+        else if (value->is<ViewModelInstanceArtboard>())
+        {
+            auto artboard = value->as<ViewModelInstanceArtboard>()->asset();
+            std::string name;
+            if (artboard && artboard->source())
+            {
+                name = artboard->source()->name();
+            }
+            append_dump_entry(out, first, path, "artboard", "\"" + json_escape(name) + "\"");
+        }
+    }
+}
+
+static ViewModelInstance* resolve_path_instance(ViewModelInstance* instance, const std::string& path, std::string& leaf)
+{
+    leaf = path;
+    if (!instance)
+    {
+        return nullptr;
+    }
+    ViewModelInstance* current = instance;
+    size_t start = 0;
+    while (true)
+    {
+        size_t slash = path.find('/', start);
+        if (slash == std::string::npos)
+        {
+            leaf = path.substr(start);
+            return current;
+        }
+        std::string segment = path.substr(start, slash - start);
+        ViewModelInstanceValue* value = current->propertyValue(segment);
+        if (!value)
+        {
+            bool numeric = !segment.empty() && std::all_of(segment.begin(), segment.end(), ::isdigit);
+            if (numeric)
+            {
+                // List index is resolved from the previous property; handled below.
+            }
+            return nullptr;
+        }
+        if (value->is<ViewModelInstanceViewModel>())
+        {
+            auto nested = value->as<ViewModelInstanceViewModel>()->referenceViewModelInstance();
+            current = nested.get();
+        }
+        else if (value->is<ViewModelInstanceList>())
+        {
+            start = slash + 1;
+            size_t next = path.find('/', start);
+            std::string index_text = next == std::string::npos ? path.substr(start) : path.substr(start, next - start);
+            int index = std::atoi(index_text.c_str());
+            auto item = value->as<ViewModelInstanceList>()->item(static_cast<uint32_t>(index));
+            if (!item)
+            {
+                return nullptr;
+            }
+            current = item->viewModelInstance().get();
+            if (next == std::string::npos)
+            {
+                leaf.clear();
+                return current;
+            }
+            slash = next;
+        }
+        else
+        {
+            return nullptr;
+        }
+        if (!current)
+        {
+            return nullptr;
+        }
+        start = slash + 1;
+    }
+}
+
+static bool apply_data_fire(ViewModelInstance* instance, const std::string& path)
+{
+    std::string leaf;
+    ViewModelInstance* target = resolve_path_instance(instance, path, leaf);
+    if (!target || leaf.empty())
+    {
+        return false;
+    }
+    ViewModelInstanceValue* value = target->propertyValue(leaf);
+    if (!value || !value->is<ViewModelInstanceTrigger>())
+    {
+        return false;
+    }
+    value->as<ViewModelInstanceTrigger>()->trigger();
+    return true;
+}
+
+static bool apply_data_set(ViewModelInstance* instance, const std::string& path, const std::string& raw)
+{
+    std::string leaf;
+    ViewModelInstance* target = resolve_path_instance(instance, path, leaf);
+    if (!target || leaf.empty())
+    {
+        return false;
+    }
+    ViewModelInstanceValue* value = target->propertyValue(leaf);
+    if (!value)
+    {
+        return false;
+    }
+    if (value->is<ViewModelInstanceNumber>())
+    {
+        value->as<ViewModelInstanceNumber>()->propertyValue(std::strtof(raw.c_str(), nullptr));
+        return true;
+    }
+    if (value->is<ViewModelInstanceBoolean>())
+    {
+        value->as<ViewModelInstanceBoolean>()->propertyValue(raw == "true" || raw == "1");
+        return true;
+    }
+    if (value->is<ViewModelInstanceString>())
+    {
+        value->as<ViewModelInstanceString>()->propertyValue(raw);
+        return true;
+    }
+    if (value->is<ViewModelInstanceColor>())
+    {
+        unsigned int parsed = 0;
+        std::sscanf(raw.c_str(), "%x", &parsed);
+        value->as<ViewModelInstanceColor>()->propertyValue(static_cast<int>(parsed));
+        return true;
+    }
+    if (value->is<ViewModelInstanceEnum>())
+    {
+        return value->as<ViewModelInstanceEnum>()->value(raw);
+    }
+    if (value->is<ViewModelInstanceTrigger>())
+    {
+        value->as<ViewModelInstanceTrigger>()->propertyValue(
+            value->as<ViewModelInstanceTrigger>()->propertyValue() + 1);
+        return true;
+    }
+    return false;
+}
+
+static int rive_stack_ensure_machine(Player* player)
+{
+    if (player->machine)
+    {
+        return 1;
+    }
+    if (!player->artboard || player->artboard->stateMachineCount() == 0)
+    {
+        return 0;
+    }
+    int index = player->artboard->defaultStateMachineIndex();
+    player->machine = index >= 0 ? player->artboard->stateMachineAt(static_cast<size_t>(index))
+                                 : player->artboard->stateMachineAt(0);
+    if (!player->machine)
+    {
+        return 0;
+    }
+    player->machine->advanceAndApply(0.0f);
+    bind_default_view_model(player);
+    return 1;
+}
+
+static void apply_scene_time(Player* player, float time)
+{
+    File::deterministicMode = true;
+    player->holdPose = false;
+    player->animation.reset();
+    player->artboard->reset();
+    bind_default_view_model(player);
+    player->artboard->advance(0.0f);
+    if (rive_stack_ensure_machine(player))
+    {
+        if (time > 0.0f)
+        {
+            player->machine->advanceAndApply(time);
+        }
+    }
+    else if (time > 0.0f)
+    {
+        player->artboard->advance(time);
+    }
+    player->holdPose = true;
+}
+
+static void collect_semantic_node(
+    SemanticManager* manager,
+    SemanticNode* node,
+    uint32_t root,
+    std::vector<SemanticNode*>& ordered)
+{
+    if (!manager || !node)
+    {
+        return;
+    }
+    if (node->id() != root || !node->isBoundaryNode())
+    {
+        ordered.push_back(node);
+    }
+    for (const auto& child : node->children())
+    {
+        collect_semantic_node(manager, child.get(), root, ordered);
     }
 }
 
@@ -621,6 +1147,9 @@ int rive_stack_select_artboard(void* raw, const char* name)
     player->machine.reset();
     player->holdPose = false;
     player->events.clear();
+    player->boundInstance = nullptr;
+    player->boundViewModel.clear();
+    player->boundInstanceName.clear();
     player->artboard = std::move(artboard);
     attach_audio(player, player->audio ? player->audio->sampleRate() : AudioEngine::defaultSampleRate);
     bind_default_view_model(player);
@@ -733,32 +1262,15 @@ int rive_stack_apply_animation(void* raw, const char* name, float seconds)
     return 1;
 }
 
-int rive_stack_ensure_machine(Player* player)
-{
-    if (player->machine)
-    {
-        return 1;
-    }
-    if (!player->artboard || player->artboard->stateMachineCount() == 0)
-    {
-        return 0;
-    }
-    int index = player->artboard->defaultStateMachineIndex();
-    player->machine = index >= 0 ? player->artboard->stateMachineAt(static_cast<size_t>(index))
-                                 : player->artboard->stateMachineAt(0);
-    if (!player->machine)
-    {
-        return 0;
-    }
-    player->machine->advanceAndApply(0.0f);
-    bind_default_view_model(player);
-    return 1;
-}
-
 static void note_focus(Player* player);
 
-static int deliver_pointer(Player* player, int action, int pointerId, float x, float y)
+int rive_stack_pointer(void* raw, int action, float x, float y)
 {
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
     File::deterministicMode = true;
     player->hitName.clear();
     Vec2D point(x, y);
@@ -769,19 +1281,15 @@ static int deliver_pointer(Player* player, int action, int pointerId, float x, f
     {
         if (action == 1)
         {
-            result = player->machine->pointerDown(point, pointerId);
+            result = player->machine->pointerDown(point);
         }
         else if (action == 2)
         {
-            result = player->machine->pointerUp(point, pointerId);
-        }
-        else if (action == 3)
-        {
-            player->machine->pointerCancel(point, pointerId);
+            result = player->machine->pointerUp(point);
         }
         else
         {
-            result = player->machine->pointerMove(point, 0.0f, pointerId);
+            result = player->machine->pointerMove(point);
         }
         // Listener events reported by the pointer are applied, then cleared,
         // at the start of the next advance. Capture them first.
@@ -805,26 +1313,6 @@ static int deliver_pointer(Player* player, int action, int pointerId, float x, f
     }
     player->holdPose = true;
     return result == HitResult::none ? 1 : 2;
-}
-
-int rive_stack_pointer(void* raw, int action, float x, float y)
-{
-    auto* player = static_cast<Player*>(raw);
-    if (!player || !player->artboard)
-    {
-        return 0;
-    }
-    return deliver_pointer(player, action, 0, x, y);
-}
-
-int rive_stack_touch(void* raw, int action, int pointer_id, float x, float y)
-{
-    auto* player = static_cast<Player*>(raw);
-    if (!player || !player->artboard)
-    {
-        return 0;
-    }
-    return deliver_pointer(player, action, pointer_id, x, y);
 }
 
 int rive_stack_hit_name(const void* raw, char* out, size_t out_len)
@@ -1289,89 +1777,249 @@ int rive_stack_render_audio(
     return 1;
 }
 
-static const char* role_name(uint32_t role)
+int rive_stack_bind_instance(void* raw, const char* instance, char* err, size_t err_len)
 {
-    switch (static_cast<SemanticRole>(role))
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->file || !player->artboard)
     {
-        case SemanticRole::button:
-            return "button";
-        case SemanticRole::link:
-            return "link";
-        case SemanticRole::checkbox:
-            return "checkbox";
-        case SemanticRole::switchControl:
-            return "switchControl";
-        case SemanticRole::slider:
-            return "slider";
-        case SemanticRole::textField:
-            return "textField";
-        case SemanticRole::text:
-            return "text";
-        case SemanticRole::image:
-            return "image";
-        case SemanticRole::group:
-            return "group";
-        case SemanticRole::list:
-            return "list";
-        case SemanticRole::listItem:
-            return "listItem";
-        case SemanticRole::tab:
-            return "tab";
-        case SemanticRole::tabList:
-            return "tabList";
-        case SemanticRole::dialog:
-            return "dialog";
-        case SemanticRole::alertDialog:
-            return "alertDialog";
-        case SemanticRole::radioGroup:
-            return "radioGroup";
-        case SemanticRole::radioButton:
-            return "radioButton";
-        case SemanticRole::none:
-        default:
-            return "none";
+        set_error(err, err_len, "player is not loaded");
+        return 0;
     }
+    player->boundInstance = nullptr;
+    player->boundViewModel.clear();
+    player->boundInstanceName.clear();
+    auto fallback = player->file->createDefaultViewModelInstance(player->artboard.get());
+    ViewModel* viewModel = fallback ? fallback->viewModel() : nullptr;
+    if (!viewModel)
+    {
+        if (instance && instance[0])
+        {
+            set_error(err, err_len, "view model was not found");
+            return 0;
+        }
+        return 1;
+    }
+    if (instance && instance[0])
+    {
+        auto named = viewModel->createFromInstance(instance);
+        if (!named)
+        {
+            set_error(err, err_len, std::string("instance ") + instance + " was not found");
+            return 0;
+        }
+        player->boundInstance = named;
+        player->boundInstanceName = instance;
+    }
+    else
+    {
+        player->boundInstance = fallback;
+        player->boundInstanceName = fallback->name();
+    }
+    player->boundViewModel = viewModel->name();
+    bind_default_view_model(player);
+    return 1;
 }
 
-static void json_escape(std::string& out, const std::string& value)
+int rive_stack_data_dump(void* raw, float time, char* err, size_t err_len)
 {
-    out.push_back('"');
-    for (unsigned char ch : value)
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
     {
-        switch (ch)
+        set_error(err, err_len, "player is not loaded");
+        return 0;
+    }
+    bind_default_view_model(player);
+    apply_scene_time(player, time);
+    bind_default_view_model(player);
+    std::ostringstream out;
+    out << "{\"artboard\":\"" << json_escape(player->artboard->name()) << "\",";
+    out << "\"viewModel\":\"" << json_escape(player->boundViewModel) << "\",";
+    out << "\"instance\":\"" << json_escape(player->boundInstanceName) << "\",";
+    out << "\"time\":" << time << ",\"values\":[";
+    bool first = true;
+    dump_instance_values(out, first, player->boundInstance.get(), "");
+    out << "]}";
+    player->json = out.str();
+    return 1;
+}
+
+int rive_stack_data_set(void* raw, const char* path, const char* value, char* err, size_t err_len)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !path)
+    {
+        set_error(err, err_len, "data set needs a path");
+        return 0;
+    }
+    bind_default_view_model(player);
+    if (!player->boundInstance || !apply_data_set(player->boundInstance.get(), path, value ? value : ""))
+    {
+        set_error(err, err_len, std::string("could not set ") + path);
+        return 0;
+    }
+    if (player->machine)
+    {
+        player->machine->advanceAndApply(0.0f);
+    }
+    player->artboard->advance(0.0f);
+    player->holdPose = true;
+    return 1;
+}
+
+int rive_stack_data_fire(void* raw, const char* path, char* err, size_t err_len)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !path)
+    {
+        set_error(err, err_len, "data fire needs a path");
+        return 0;
+    }
+    bind_default_view_model(player);
+    if (!player->boundInstance || !apply_data_fire(player->boundInstance.get(), path))
+    {
+        set_error(err, err_len, std::string("could not fire trigger ") + path);
+        return 0;
+    }
+    if (player->machine)
+    {
+        player->machine->advanceAndApply(0.0f);
+    }
+    player->artboard->advance(0.0f);
+    player->holdPose = true;
+    return 1;
+}
+
+int rive_stack_semantics(void* raw, float time, char* err, size_t err_len)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        set_error(err, err_len, "player is not loaded");
+        return 0;
+    }
+    apply_scene_time(player, time);
+    if (!rive_stack_ensure_machine(player))
+    {
+        player->json = std::string("{\"artboard\":\"") + json_escape(player->artboard->name()) +
+                       "\",\"time\":" + std::to_string(time) + ",\"root\":0,\"nodes\":[]}";
+        return 1;
+    }
+    player->machine->enableSemantics();
+    player->machine->advanceAndApply(0.0f);
+    SemanticManager* manager = player->machine->semanticManager();
+    SemanticsDiff diff;
+    if (manager)
+    {
+        diff = manager->drainDiff();
+    }
+    uint32_t root = manager ? manager->rootId() : 0;
+    if (root == 0)
+    {
+        root = diff.rootId;
+    }
+    std::ostringstream out;
+    out << "{\"artboard\":\"" << json_escape(player->artboard->name()) << "\",";
+    out << "\"time\":" << time << ",";
+    out << "\"root\":" << root << ",\"nodes\":[";
+    bool first = true;
+    if (manager)
+    {
+        std::vector<SemanticsDiffNode> nodes = diff.added;
+        if (nodes.empty() && root != 0)
         {
-            case '"':
-                out += "\\\"";
-                break;
-            case '\\':
-                out += "\\\\";
-                break;
-            case '\n':
-                out += "\\n";
-                break;
-            case '\r':
-                out += "\\r";
-                break;
-            case '\t':
-                out += "\\t";
-                break;
-            default:
-                if (ch < 0x20)
+            if (SemanticNode* root_node = manager->nodeById(root))
+            {
+                std::vector<SemanticNode*> ordered;
+                collect_semantic_node(manager, root_node, root, ordered);
+                for (SemanticNode* node : ordered)
                 {
-                    char buf[8];
-                    std::snprintf(buf, sizeof(buf), "\\u%04x", ch);
-                    out += buf;
+                    if (!manager->isInTree(node))
+                    {
+                        continue;
+                    }
+                    SemanticsDiffNode entry;
+                    entry.id = node->id();
+                    entry.role = node->role();
+                    entry.label = node->label();
+                    entry.value = node->value();
+                    entry.hint = node->hint();
+                    entry.stateFlags = node->stateFlags();
+                    entry.traitFlags = node->traitFlags();
+                    entry.headingLevel = node->headingLevel();
+                    AABB bounds = node->bounds();
+                    entry.minX = bounds.minX;
+                    entry.minY = bounds.minY;
+                    entry.maxX = bounds.maxX;
+                    entry.maxY = bounds.maxY;
+                    entry.parentId = node->parent() ? static_cast<int32_t>(node->parent()->id()) : -1;
+                    nodes.push_back(entry);
                 }
-                else
+            }
+        }
+        std::unordered_set<uint32_t> visible;
+        for (const auto& node : nodes)
+        {
+            visible.insert(node.id);
+        }
+        std::unordered_map<uint32_t, std::vector<uint32_t>> children;
+        for (const auto& node : nodes)
+        {
+            if (node.parentId >= 0 && visible.count(static_cast<uint32_t>(node.parentId)))
+            {
+                children[static_cast<uint32_t>(node.parentId)].push_back(node.id);
+            }
+        }
+        for (const auto& node : nodes)
+        {
+            if (!first)
+            {
+                out << ",";
+            }
+            first = false;
+            uint32_t parent = node.parentId < 0 ? 0 : static_cast<uint32_t>(node.parentId);
+            out << "{\"id\":" << node.id << ",\"parentId\":" << parent << ",\"role\":\""
+                << semantic_role_name(node.role) << "\",\"label\":\"" << json_escape(node.label)
+                << "\",\"value\":\"" << json_escape(node.value) << "\",\"hint\":\"" << json_escape(node.hint)
+                << "\",\"headingLevel\":" << node.headingLevel << ",\"traitFlags\":" << node.traitFlags
+                << ",\"stateFlags\":" << node.stateFlags << ",\"minX\":" << node.minX << ",\"minY\":" << node.minY
+                << ",\"maxX\":" << node.maxX << ",\"maxY\":" << node.maxY << ",\"children\":[";
+            bool child_first = true;
+            for (uint32_t child_id : children[node.id])
+            {
+                if (!child_first)
                 {
-                    out.push_back(static_cast<char>(ch));
+                    out << ",";
                 }
+                child_first = false;
+                out << child_id;
+            }
+            out << "]}";
         }
     }
-    out.push_back('"');
+    out << "]}";
+    player->json = out.str();
+    player->holdPose = true;
+    return 1;
 }
 
-int rive_stack_semantics(void* raw, float time, char* out, size_t out_len, size_t* needed)
+size_t rive_stack_json_len(void* raw)
+{
+    auto* player = static_cast<Player*>(raw);
+    return player ? player->json.size() : 0;
+}
+
+int rive_stack_json_copy(void* raw, char* out, size_t out_len)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !out || out_len == 0)
+    {
+        return 0;
+    }
+    std::snprintf(out, out_len, "%s", player->json.c_str());
+    return 1;
+}
+
+int rive_stack_touch(void* raw, int action, int id, float x, float y)
 {
     auto* player = static_cast<Player*>(raw);
     if (!player || !player->artboard)
@@ -1379,142 +2027,115 @@ int rive_stack_semantics(void* raw, float time, char* out, size_t out_len, size_
         return 0;
     }
     File::deterministicMode = true;
-    // The Rust host probes with a null buffer, then copies. drainDiff consumes
-    // the tree, so the copy must return the JSON built by the probe.
-    const bool reuse = out != nullptr && out_len > 0 && !player->semanticsJson.empty();
-    if (!reuse)
-    {
-    player->semanticsJson = "{\"root\":0,\"nodes\":[]}";
+    player->hitName.clear();
+    Vec2D point(x, y);
+    HitResult result = HitResult::none;
     if (rive_stack_ensure_machine(player))
     {
-        player->machine->enableSemantics();
-        if (time > 0.0f)
+        if (action == 1)
         {
-            player->machine->advanceAndApply(time);
+            result = player->machine->pointerDown(point, id);
+        }
+        else if (action == 2)
+        {
+            result = player->machine->pointerUp(point, id);
+        }
+        else if (action == 3)
+        {
+            player->machine->pointerCancel(point, id);
         }
         else
         {
-            player->machine->advanceAndApply(0.0f);
+            result = player->machine->pointerMove(point, 0, id);
         }
-        player->artboard->advance(0.0f);
-        if (SemanticManager* manager = player->machine->semanticManager())
+        harvest_events(player);
+        player->machine->advanceAndApply(0.0f);
+        harvest_events(player);
+        note_focus(player);
+    }
+    player->artboard->advance(0.0f);
+    HitInfo info;
+    int32_t left = static_cast<int32_t>(std::floor(point.x));
+    int32_t top = static_cast<int32_t>(std::floor(point.y));
+    info.area = {left, top, left + 1, top + 1};
+    if (Core* hit = player->artboard->hitTest(&info, Mat2D()))
+    {
+        result = HitResult::hit;
+        if (hit->is<Component>())
         {
-            manager->markDirty();
-            SemanticsDiff diff = manager->drainDiff();
-            uint32_t root = diff.rootId != 0 ? diff.rootId : manager->rootId();
-            std::string json = "{\"root\":";
-            json += std::to_string(root);
-            json += ",\"nodes\":[";
-            bool first = true;
-            for (const SemanticsDiffNode& node : diff.added)
-            {
-                if (!first)
-                {
-                    json += ",";
-                }
-                first = false;
-                uint32_t parent = node.parentId < 0 ? root : static_cast<uint32_t>(node.parentId);
-                json += "{\"id\":";
-                json += std::to_string(node.id);
-                json += ",\"parentId\":";
-                json += std::to_string(parent);
-                json += ",\"role\":";
-                json_escape(json, role_name(node.role));
-                json += ",\"label\":";
-                json_escape(json, node.label);
-                json += ",\"value\":";
-                json_escape(json, node.value);
-                json += ",\"hint\":";
-                json_escape(json, node.hint);
-                json += ",\"headingLevel\":";
-                json += std::to_string(node.headingLevel);
-                json += ",\"traitFlags\":";
-                json += std::to_string(node.traitFlags);
-                json += ",\"stateFlags\":";
-                json += std::to_string(node.stateFlags);
-                json += ",\"minX\":";
-                json += std::to_string(node.minX);
-                json += ",\"minY\":";
-                json += std::to_string(node.minY);
-                json += ",\"maxX\":";
-                json += std::to_string(node.maxX);
-                json += ",\"maxY\":";
-                json += std::to_string(node.maxY);
-                json += ",\"children\":[";
-                bool child_first = true;
-                for (const SemanticsDiffNode& child : diff.added)
-                {
-                    uint32_t child_parent = child.parentId < 0 ? root : static_cast<uint32_t>(child.parentId);
-                    if (child_parent != node.id)
-                    {
-                        continue;
-                    }
-                    if (!child_first)
-                    {
-                        json += ",";
-                    }
-                    child_first = false;
-                    json += std::to_string(child.id);
-                }
-                json += "]}";
-            }
-            json += "]}";
-            player->semanticsJson = std::move(json);
+            player->hitName = hit->as<Component>()->name();
         }
     }
-    }
-    if (needed)
-    {
-        *needed = player->semanticsJson.size();
-    }
-    if (!out || out_len == 0)
-    {
-        return 2;
-    }
-    if (player->semanticsJson.size() + 1 > out_len)
-    {
-        return 2;
-    }
-    std::memcpy(out, player->semanticsJson.c_str(), player->semanticsJson.size() + 1);
-    return 1;
+    player->holdPose = true;
+    return result == HitResult::none ? 1 : 2;
 }
 
-int rive_stack_semantic_action(void* raw, int kind, int id)
+int rive_stack_semantic_action(void* raw, int action, uint32_t id)
 {
     auto* player = static_cast<Player*>(raw);
     if (!player || !player->artboard || !rive_stack_ensure_machine(player))
     {
         return 0;
     }
-    File::deterministicMode = true;
     player->machine->enableSemantics();
-    if (kind == 4)
-    {
-        player->machine->clearFocus();
-    }
-    else if (kind == 3)
-    {
-        if (SemanticManager* manager = player->machine->semanticManager())
-        {
-            manager->requestFocus(static_cast<uint32_t>(id));
-        }
-    }
-    else
-    {
-        SemanticActionType action = SemanticActionType::tap;
-        if (kind == 1)
-        {
-            action = SemanticActionType::increase;
-        }
-        else if (kind == 2)
-        {
-            action = SemanticActionType::decrease;
-        }
-        player->machine->fireSemanticAction(static_cast<uint32_t>(id), action);
-    }
-    harvest_events(player);
     player->machine->advanceAndApply(0.0f);
-    harvest_events(player);
+    SemanticManager* manager = player->machine->semanticManager();
+    if (!manager)
+    {
+        g_error = "semantic tree is not available";
+        return 0;
+    }
+    manager->drainDiff();
+    SemanticNode* node = manager->nodeById(id);
+    if (!node || !manager->isInTree(node))
+    {
+        g_error = "semantic node is not in the tree";
+        return 0;
+    }
+    SemanticActionType type = SemanticActionType::tap;
+    if (action == 1)
+    {
+        type = SemanticActionType::increase;
+    }
+    else if (action == 2)
+    {
+        type = SemanticActionType::decrease;
+    }
+    player->machine->fireSemanticAction(id, type);
+    player->machine->advanceAndApply(0.0f);
+    player->holdPose = true;
+    return 1;
+}
+
+int rive_stack_semantic_focus(void* raw, uint32_t id)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !rive_stack_ensure_machine(player))
+    {
+        return 0;
+    }
+    player->machine->enableSemantics();
+    if (SemanticManager* manager = player->machine->semanticManager())
+    {
+        manager->drainDiff();
+        manager->requestFocus(id);
+    }
+    player->machine->advanceAndApply(0.0f);
+    note_focus(player);
+    player->holdPose = true;
+    return 1;
+}
+
+int rive_stack_semantic_clear(void* raw)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !rive_stack_ensure_machine(player))
+    {
+        return 0;
+    }
+    player->machine->clearFocus();
+    player->machine->advanceAndApply(0.0f);
+    note_focus(player);
     player->holdPose = true;
     return 1;
 }

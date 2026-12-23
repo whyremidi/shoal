@@ -199,8 +199,8 @@ fn help_lists_phase2_commands() {
     }
     for later in ["data-dump", "semantics"] {
         assert!(
-            !text.lines().any(|line| line.trim_start().starts_with(later)),
-            "later-phase command {later} should not be in Phase 2 help:\n{text}"
+            text.lines().any(|line| line.trim_start().starts_with(later)),
+            "Phase 4 command {later} should be in help:\n{text}"
         );
     }
 }

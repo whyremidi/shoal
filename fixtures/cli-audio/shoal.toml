@@ -1,0 +1,2 @@
+default_artboard = "Main"
+assets = ["beep.wav"]
