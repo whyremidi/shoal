@@ -96,11 +96,21 @@
               <TransitionPropertyComponentComparator object="Pause"/>
             </TransitionFocusCondition>
           </StateTransition>
+          <StateTransition to="Idle" duration="0">
+            <TransitionFocusCondition opValue="notEqual">
+              <TransitionPropertyComponentComparator object="Play"/>
+            </TransitionFocusCondition>
+          </StateTransition>
         </AnimationState>
         <AnimationState name="PauseFocused" animation="pauseLit">
           <StateTransition to="PlayFocused" duration="0">
             <TransitionFocusCondition>
               <TransitionPropertyComponentComparator object="Play"/>
+            </TransitionFocusCondition>
+          </StateTransition>
+          <StateTransition to="Idle" duration="0">
+            <TransitionFocusCondition opValue="notEqual">
+              <TransitionPropertyComponentComparator object="Pause"/>
             </TransitionFocusCondition>
           </StateTransition>
         </AnimationState>
