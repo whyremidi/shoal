@@ -1,0 +1,18 @@
+<Rive version="1" kind="fragment">
+  <ViewModel name="Meter">
+    <ViewModelPropertyNumber name="level"/>
+    <ViewModelInstance name="Default">
+      <ViewModelInstanceNumber name="level" propertyValue="320"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <Artboard name="Main" width="400" height="400" viewModel="Meter">
+    <Shape name="Bar" x="200" y="200">
+      <Rectangle name="BarPath" width="40" height="80">
+        <DataBind property="width" path="level"/>
+      </Rectangle>
+      <Fill>
+        <SolidColor colorValue="FF3366FF"/>
+      </Fill>
+    </Shape>
+  </Artboard>
+</Rive>

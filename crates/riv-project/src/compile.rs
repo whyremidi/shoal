@@ -70,8 +70,8 @@ pub struct CompiledProject {
     pub imported: bool,
 }
 
-struct AssetSlot {
-    index: u64,
+pub(crate) struct AssetSlot {
+    pub(crate) index: u64,
     kind: AssetKind,
     bytes: Vec<u8>,
 }
@@ -81,7 +81,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) diagnostics: &'a mut Vec<Diagnostic>,
     pub(crate) names: BTreeMap<String, u64>,
     pub(crate) object_ids: BTreeMap<String, u64>,
-    assets: BTreeMap<String, AssetSlot>,
+    pub(crate) assets: BTreeMap<String, AssetSlot>,
+    pub(crate) data: crate::data::DataIndex,
     pub(crate) artboards: BTreeMap<String, u64>,
     pub(crate) pending: Vec<Pending>,
     pub(crate) artboard: String,
@@ -197,6 +198,7 @@ pub fn compile_project(project: &Path) -> CompiledProject {
         artboard_animations: BTreeMap::new(),
         artboard_machines: BTreeMap::new(),
         nested_artboard: String::new(),
+        data: crate::data::DataIndex::default(),
     };
     collect_assets(&scene.roots, &mut ctx, &mut file);
     for (index, artboard) in artboards.iter().enumerate() {
@@ -206,8 +208,12 @@ pub fn compile_project(project: &Path) -> CompiledProject {
             .cloned()
             .unwrap_or_else(|| "Main".into());
         ctx.artboards.insert(name, index as u64);
+    }
+    crate::data::compile_file_roots(&scene.roots, &mut file, &mut ctx);
+    for artboard in &artboards {
         compile_artboard(artboard, &mut file, &mut ctx);
     }
+    crate::data::resolve_list_item_instances(&mut file, &mut ctx);
     resolve_pending(&mut file, &mut ctx);
 
     if !file
@@ -371,6 +377,7 @@ fn compile_artboard(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
     );
     let artboard_object = file.objects.len();
     file.objects.push(artboard);
+    crate::data::bind_artboard(node, artboard_object, file, ctx);
 
     // Artboard object list index 0 is the artboard itself.
     let mut next_index = 1u64;
@@ -382,6 +389,9 @@ fn compile_artboard(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
     ctx.states.clear();
     for child in &node.children {
         if child.name == "LinearAnimation" || child.name == "StateMachine" {
+            continue;
+        }
+        if crate::data::is_bind_node(child) {
             continue;
         }
         compile_child(child, 0, &mut next_index, file, ctx);
@@ -441,7 +451,11 @@ pub(crate) fn compile_child(
             );
             remember(&mut shape, node, index, ctx);
             file.objects.push(shape);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -477,6 +491,7 @@ pub(crate) fn compile_child(
                 }
             }
             file.objects.push(rect);
+            crate::data::compile_bind_children(node, "Rectangle", file, ctx);
         }
         "Fill" => {
             let index = *next_index;
@@ -490,7 +505,11 @@ pub(crate) fn compile_child(
             apply_paint_attrs(&mut fill, node, ctx);
             remember(&mut fill, node, index, ctx);
             file.objects.push(fill);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
             ensure_image_paint_color(index, next_index, file);
@@ -517,6 +536,7 @@ pub(crate) fn compile_child(
                 )),
             }
             file.objects.push(color);
+            crate::data::compile_bind_children(node, "SolidColor", file, ctx);
         }
         "Node" | "Group" => {
             emit_container(node, TYPE_NODE, parent_id, next_index, file, ctx, true);
@@ -558,6 +578,7 @@ pub(crate) fn compile_child(
                 path.set(127, FieldKind::Float, PropertyValue::Float(parse_f32(node, "innerRadius", 0.5, ctx.diagnostics)));
             }
             file.objects.push(path);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
         }
         "PointsPath" => {
             let index = *next_index;
@@ -569,7 +590,11 @@ pub(crate) fn compile_child(
             path.set(32, FieldKind::Bool, PropertyValue::Bool(closed));
             remember(&mut path, node, index, ctx);
             file.objects.push(path);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -602,7 +627,11 @@ pub(crate) fn compile_child(
             let index = *next_index - 1;
             remember(&mut vertex, node, index, ctx);
             file.objects.push(vertex);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -625,7 +654,11 @@ pub(crate) fn compile_child(
                 object.set(470, FieldKind::Uint, PropertyValue::Uint(value));
             }
             apply_paint_attrs(object, node, ctx);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
             ensure_image_paint_color(index, next_index, file);
@@ -647,7 +680,11 @@ pub(crate) fn compile_child(
             gradient.set(35, FieldKind::Float, PropertyValue::Float(parse_f32(node, "endY", 0.0, ctx.diagnostics)));
             remember(&mut gradient, node, index, ctx);
             file.objects.push(gradient);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -662,6 +699,7 @@ pub(crate) fn compile_child(
             }
             stop.set(39, FieldKind::Float, PropertyValue::Float(parse_f32(node, "position", 0.0, ctx.diagnostics)));
             file.objects.push(stop);
+            crate::data::compile_bind_children(node, "GradientStop", file, ctx);
         }
         "PaintImage" => {
             let index = *next_index;
@@ -677,6 +715,7 @@ pub(crate) fn compile_child(
             if let Some(artboard) = node.attrs.get("artboard") {
                 ctx.pending.push(Pending::Artboard { object: object_index, key: 487, name: artboard.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, "PaintImage", file, ctx);
             let _ = index;
         }
         "ClippingShape" => {
@@ -695,6 +734,7 @@ pub(crate) fn compile_child(
             if let Some(visible) = node.attrs.get("isVisible") {
                 file.objects[object_index].set(94, FieldKind::Bool, PropertyValue::Bool(visible != "false" && visible != "0"));
             }
+            crate::data::compile_bind_children(node, "ClippingShape", file, ctx);
         }
         "TrimPath" => {
             let index = *next_index;
@@ -707,7 +747,11 @@ pub(crate) fn compile_child(
             trim.set(116, FieldKind::Float, PropertyValue::Float(parse_f32(node, "offset", 0.0, ctx.diagnostics)));
             trim.set(117, FieldKind::Uint, PropertyValue::Uint(trim_mode(node, ctx.diagnostics)));
             file.objects.push(trim);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -719,7 +763,11 @@ pub(crate) fn compile_child(
             dash.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
             dash.set(690, FieldKind::Float, PropertyValue::Float(parse_f32(node, "offset", 0.0, ctx.diagnostics)));
             file.objects.push(dash);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -730,6 +778,7 @@ pub(crate) fn compile_child(
             dash.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
             dash.set(692, FieldKind::Float, PropertyValue::Float(parse_f32(node, "length", 10.0, ctx.diagnostics)));
             file.objects.push(dash);
+            crate::data::compile_bind_children(node, "Dash", file, ctx);
         }
         "Feather" => {
             *next_index += 1;
@@ -755,6 +804,7 @@ pub(crate) fn compile_child(
                 feather.set(752, FieldKind::Bool, PropertyValue::Bool(inner != "false" && inner != "0"));
             }
             file.objects.push(feather);
+            crate::data::compile_bind_children(node, "Feather", file, ctx);
         }
         "GroupEffect" => {
             let index = *next_index;
@@ -764,7 +814,11 @@ pub(crate) fn compile_child(
             group.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
             remember(&mut group, node, index, ctx);
             file.objects.push(group);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -779,6 +833,7 @@ pub(crate) fn compile_child(
             if let Some(name) = node.attrs.get("target") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 922, name: name.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, "TargetEffect", file, ctx);
         }
         "DrawRules" => {
             let index = *next_index;
@@ -792,7 +847,11 @@ pub(crate) fn compile_child(
             if let Some(name) = node.attrs.get("target") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 121, name: name.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -816,6 +875,7 @@ pub(crate) fn compile_child(
             if let Some(name) = node.attrs.get("target") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 119, name: name.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, "DrawTarget", file, ctx);
         }
         "NestedArtboard" => {
             let index = *next_index;
@@ -831,9 +891,16 @@ pub(crate) fn compile_child(
             if let Some(name) = node.attrs.get("artboard") {
                 ctx.pending.push(Pending::Artboard { object: object_index, key: 197, name: name.clone(), node: node.clone() });
             }
+            if node.attrs.get("isStateful").map(String::as_str) == Some("true") {
+                file.objects[object_index].set(1014, riv_format::FieldKind::Bool, PropertyValue::Bool(true));
+            }
+            crate::data::compile_bind_children(node, "NestedArtboard", file, ctx);
             let previous = ctx.nested_artboard.clone();
             ctx.nested_artboard = node.attrs.get("artboard").cloned().unwrap_or_default();
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
             ctx.nested_artboard = previous;
@@ -852,7 +919,11 @@ pub(crate) fn compile_child(
             if let Some(asset) = node.attrs.get("asset") {
                 ctx.pending.push(Pending::Asset { object: object_index, key: 206, name: asset.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -869,6 +940,7 @@ pub(crate) fn compile_child(
             let normalized = node.attrs.get("normalized").map(|v| v != "false").unwrap_or(true);
             axis.set(676, FieldKind::Bool, PropertyValue::Bool(normalized));
             file.objects.push(axis);
+            crate::data::compile_bind_children(node, "Axis", file, ctx);
         }
         "Text" => compile_text(node, parent_id, next_index, file, ctx),
         "TextValueRun" => {
@@ -883,6 +955,7 @@ pub(crate) fn compile_child(
             if let Some(style) = node.attrs.get("style") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 272, name: style.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, "TextValueRun", file, ctx);
         }
         "TextStylePaint" => {
             let index = *next_index;
@@ -897,7 +970,11 @@ pub(crate) fn compile_child(
             if let Some(font) = node.attrs.get("font") {
                 ctx.pending.push(Pending::Asset { object: object_index, key: 279, name: font.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_child(child, index, next_index, file, ctx);
             }
         }
@@ -922,6 +999,7 @@ pub(crate) fn compile_child(
             range.set(336, FieldKind::Float, PropertyValue::Float(parse_f32(node, "modifyTo", 1.0, ctx.diagnostics)));
             range.set(334, FieldKind::Float, PropertyValue::Float(parse_f32(node, "strength", 1.0, ctx.diagnostics)));
             file.objects.push(range);
+            crate::data::compile_bind_children(node, "TextModifierRange", file, ctx);
         }
         "TextFollowPathModifier" => {
             *next_index += 1;
@@ -936,6 +1014,7 @@ pub(crate) fn compile_child(
             if let Some(target) = node.attrs.get("target") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 778, name: target.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, "TextFollowPathModifier", file, ctx);
         }
         "TextInput" => compile_text_input(node, parent_id, next_index, file, ctx),
         "TextInputText" | "TextInputCursor" => {
@@ -950,6 +1029,9 @@ pub(crate) fn compile_child(
         "Svg" => compile_svg(node, parent_id, next_index, file, ctx),
         "Psd" => compile_psd(node, parent_id, next_index, file, ctx),
         other if crate::phase3::compile_child(node, parent_id, next_index, file, ctx) => {
+            let _ = other;
+        }
+        other if crate::data::compile_artboard_child(node, parent_id, next_index, file, ctx) => {
             let _ = other;
         }
         other => ctx.diagnostics.push(Diagnostic::warning(
@@ -987,7 +1069,11 @@ fn compile_text(node: &RmlNode, parent_id: u64, next_index: &mut u64, file: &mut
     }
     remember(&mut text, node, index, ctx);
     file.objects.push(text);
+    crate::data::compile_bind_children(node, "Text", file, ctx);
     for child in &node.children {
+        if crate::data::is_bind_node(child) {
+            continue;
+        }
         compile_child(child, index, next_index, file, ctx);
     }
 }
@@ -1105,7 +1191,11 @@ fn compile_text_input(node: &RmlNode, parent_id: u64, next_index: &mut u64, file
     input.set(817, FieldKind::Bytes, PropertyValue::Bytes(text.into_bytes()));
     remember(&mut input, node, index, ctx);
     file.objects.push(input);
+    crate::data::compile_bind_children(node, "TextInput", file, ctx);
     for child in &node.children {
+        if crate::data::is_bind_node(child) {
+            continue;
+        }
         compile_child(child, index, next_index, file, ctx);
     }
     let has_style = file.objects.iter().any(|object| {
@@ -1332,7 +1422,11 @@ fn emit_container(
     apply_transform(&mut object, node, ctx);
     remember(&mut object, node, index, ctx);
     file.objects.push(object);
+    crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
     for child in &node.children {
+        if crate::data::is_bind_node(child) {
+            continue;
+        }
         compile_child(child, index, next_index, file, ctx);
     }
     index

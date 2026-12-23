@@ -354,6 +354,10 @@ fn write_transition_to(file: &mut RivFile, states: &[String], target: &str) {
 }
 
 fn compile_condition(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx: &mut Ctx) {
+    if node.name == "TransitionViewModelCondition" {
+        crate::data::compile_transition_extras(node, file, ctx);
+        return;
+    }
     let type_key = match node.name.as_str() {
         "TransitionBoolCondition" => TYPE_BOOL_CONDITION,
         "TransitionNumberCondition" => TYPE_NUMBER_CONDITION,
@@ -481,14 +485,21 @@ fn compile_listener(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx: 
             }
         }
         other => {
-            let mut input = RivObject::new(TYPE_LISTENER_INPUT);
-            input.set(965, FieldKind::Uint, PropertyValue::Uint(listener_type(other)));
-            file.objects.push(input);
+            let view_model_input = node
+                .children
+                .iter()
+                .any(|child| child.name == "ListenerInputTypeViewModel");
+            if !view_model_input {
+                let mut input = RivObject::new(TYPE_LISTENER_INPUT);
+                input.set(965, FieldKind::Uint, PropertyValue::Uint(listener_type(other)));
+                file.objects.push(input);
+            }
         }
     }
     for child in &node.children {
         compile_action(child, inputs, file, ctx);
     }
+    crate::data::compile_listener_extras(node, file, ctx);
 }
 
 fn compile_action(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx: &mut Ctx) {
@@ -558,6 +569,7 @@ pub fn compile_child(
             interpolator.set(66, FieldKind::Float, PropertyValue::Float(parse_f32(node, "y2", 1.0, ctx.diagnostics)));
             remember(&mut interpolator, node, index, ctx);
             file.objects.push(interpolator);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             true
         }
         "ElasticInterpolator" => {
@@ -575,6 +587,7 @@ pub fn compile_child(
             interpolator.set(407, FieldKind::Float, PropertyValue::Float(parse_f32(node, "period", 1.0, ctx.diagnostics)));
             remember(&mut interpolator, node, index, ctx);
             file.objects.push(interpolator);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             true
         }
         "RootBone" | "Bone" => {
@@ -593,7 +606,11 @@ pub fn compile_child(
             }
             remember(&mut bone, node, index, ctx);
             file.objects.push(bone);
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_any_child(child, index, next_index, file, ctx);
             }
             true
@@ -602,7 +619,11 @@ pub fn compile_child(
             let index = emit_component(node, TYPE_SKIN, parent_id, next_index, file, ctx);
             file.objects.last_mut().unwrap().set(104, FieldKind::Float, PropertyValue::Float(1.0));
             file.objects.last_mut().unwrap().set(107, FieldKind::Float, PropertyValue::Float(1.0));
+            crate::data::compile_bind_children(node, "Skin", file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_any_child(child, index, next_index, file, ctx);
             }
             true
@@ -621,6 +642,7 @@ pub fn compile_child(
             if let Some(bone) = node.attrs.get("bone") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 95, name: bone.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, "Tendon", file, ctx);
             true
         }
         "Weight" => {
@@ -632,6 +654,7 @@ pub fn compile_child(
             weight.set(103, FieldKind::Uint, PropertyValue::Uint(indices));
             *next_index += 1;
             file.objects.push(weight);
+            crate::data::compile_bind_children(node, "Weight", file, ctx);
             true
         }
         "IKConstraint" | "DistanceConstraint" | "TransformConstraint" | "TranslationConstraint" | "ScaleConstraint" | "RotationConstraint" | "FollowPathConstraint" => {
@@ -671,6 +694,7 @@ pub fn compile_child(
             if let Some(target) = node.attrs.get("target") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 173, name: target.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             true
         }
         "Mesh" => {
@@ -684,7 +708,11 @@ pub fn compile_child(
             }
             remember(&mut mesh, node, index, ctx);
             file.objects.push(mesh);
+            crate::data::compile_bind_children(node, "Mesh", file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_any_child(child, index, next_index, file, ctx);
             }
             true
@@ -701,7 +729,11 @@ pub fn compile_child(
             *next_index += 1;
             remember(&mut vertex, node, index, ctx);
             file.objects.push(vertex);
+            crate::data::compile_bind_children(node, "MeshVertex", file, ctx);
             for child in &node.children {
+                if crate::data::is_bind_node(child) {
+                    continue;
+                }
                 compile_any_child(child, index, next_index, file, ctx);
             }
             true
@@ -730,6 +762,7 @@ pub fn compile_child(
             if let Some(target) = node.attrs.get("handleSource") {
                 ctx.pending.push(Pending::Id { object: object_index, key: 313, name: target.clone(), node: node.clone() });
             }
+            crate::data::compile_bind_children(node, "Joystick", file, ctx);
             true
         }
         "NestedLinearAnimation" | "NestedStateMachine" => {
@@ -753,6 +786,7 @@ pub fn compile_child(
                 };
                 ctx.pending.push(pending);
             }
+            crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
             true
         }
         "Event" => {
@@ -763,6 +797,7 @@ pub fn compile_child(
             event.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
             remember(&mut event, node, index, ctx);
             file.objects.push(event);
+            crate::data::compile_bind_children(node, "Event", file, ctx);
             true
         }
         "FocusData" => {
@@ -774,6 +809,7 @@ pub fn compile_child(
             focus.set(953, FieldKind::Bool, PropertyValue::Bool(node.attrs.get("canFocus").map(String::as_str) != Some("false")));
             remember(&mut focus, node, index, ctx);
             file.objects.push(focus);
+            crate::data::compile_bind_children(node, "FocusData", file, ctx);
             true
         }
         _ => false,
