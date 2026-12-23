@@ -382,6 +382,34 @@ fn compile_condition(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx:
         crate::data::compile_transition_extras(node, file, ctx);
         return;
     }
+    if node.name == "TransitionFocusCondition" {
+        let mut condition = RivObject::new(1038);
+        if let Some(op) = node.attrs.get("opValue").or_else(|| node.attrs.get("op")) {
+            let value = match op.as_str() {
+                "notEqual" | "1" => 1,
+                _ => 0,
+            };
+            condition.set(650, FieldKind::Uint, PropertyValue::Uint(value));
+        }
+        file.objects.push(condition);
+        for child in &node.children {
+            if child.name != "TransitionPropertyComponentComparator" {
+                continue;
+            }
+            let comparator = RivObject::new(667);
+            let object_index = file.objects.len();
+            file.objects.push(comparator);
+            if let Some(name) = child.attrs.get("object").or_else(|| child.attrs.get("objectId")) {
+                ctx.pending.push(Pending::Id {
+                    object: object_index,
+                    key: 977,
+                    name: name.clone(),
+                    node: child.clone(),
+                });
+            }
+        }
+        return;
+    }
     let type_key = match node.name.as_str() {
         "TransitionBoolCondition" => TYPE_BOOL_CONDITION,
         "TransitionNumberCondition" => TYPE_NUMBER_CONDITION,
@@ -521,6 +549,25 @@ fn compile_listener(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx: 
         }
     }
     for child in &node.children {
+        if child.name == "ListenerInputTypeSemantic" {
+            let mut input = RivObject::new(669);
+            input.set(965, FieldKind::Uint, PropertyValue::Uint(16));
+            file.objects.push(input);
+            for nested in &child.children {
+                if nested.name != "SemanticInput" {
+                    continue;
+                }
+                let mut semantic = RivObject::new(670);
+                let action = match nested.attrs.get("actionType").map(String::as_str) {
+                    Some("increase") => 1,
+                    Some("decrease") => 2,
+                    _ => 0,
+                };
+                semantic.set(1010, FieldKind::Uint, PropertyValue::Uint(action));
+                file.objects.push(semantic);
+            }
+            continue;
+        }
         compile_action(child, inputs, file, ctx);
     }
     crate::data::compile_listener_extras(node, file, ctx);
@@ -533,6 +580,9 @@ fn compile_action(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx: &m
         "ListenerTriggerChange" => TYPE_TRIGGER_CHANGE,
         "ListenerAlignTarget" => TYPE_ALIGN,
         "ListenerFireEvent" => TYPE_FIRE_EVENT,
+        "FocusActionTarget" => 652,
+        "FocusActionTraversal" => 672,
+        "FocusActionClear" => 1037,
         _ => return,
     };
     let mut action = RivObject::new(type_key);
@@ -570,6 +620,49 @@ fn compile_action(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx: &m
         if let Some(event) = node.attrs.get("event") {
             ctx.pending.push(Pending::Id { object: object_index, key: 389, name: event.clone(), node: node.clone() });
         }
+    }
+    if node.name == "FocusActionTarget" {
+        if let Some(target) = node.attrs.get("target") {
+            ctx.pending.push(Pending::Id { object: object_index, key: 952, name: target.clone(), node: node.clone() });
+        }
+    }
+    if node.name == "FocusActionTraversal" {
+        let kind = match node.attrs.get("traversalKind").map(String::as_str) {
+            Some("previous") => 1,
+            Some("up") => 2,
+            Some("down") => 3,
+            Some("left") => 4,
+            Some("right") => 5,
+            _ => 0,
+        };
+        set_uint(file, object_index, 1011, kind);
+    }
+}
+
+fn truthy_attr(node: &RmlNode, name: &str) -> bool {
+    matches!(node.attrs.get(name).map(String::as_str), Some("true") | Some("1"))
+}
+
+fn semantic_role(name: Option<&str>) -> u64 {
+    match name.unwrap_or("none") {
+        "button" => 1,
+        "link" => 2,
+        "checkbox" => 3,
+        "switchControl" => 4,
+        "slider" => 5,
+        "textField" => 6,
+        "text" => 7,
+        "image" => 8,
+        "group" => 9,
+        "list" => 10,
+        "listItem" => 11,
+        "tab" => 12,
+        "tabList" => 13,
+        "dialog" => 14,
+        "alertDialog" => 15,
+        "radioGroup" => 16,
+        "radioButton" => 17,
+        other => other.parse().unwrap_or(0),
     }
 }
 
@@ -819,10 +912,102 @@ pub fn compile_child(
             let mut focus = RivObject::new(TYPE_FOCUS);
             set_name(&mut focus, node);
             focus.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
-            focus.set(953, FieldKind::Bool, PropertyValue::Bool(node.attrs.get("canFocus").map(String::as_str) != Some("false")));
+            let can_focus = node.attrs.get("canFocus").map(String::as_str) != Some("false");
+            let can_touch = node.attrs.get("canTouch").map(String::as_str) != Some("false");
+            let can_traverse = node.attrs.get("canTraverse").map(String::as_str) != Some("false");
+            let mut flags = 0u64;
+            if can_focus {
+                flags |= 1;
+            }
+            if can_touch {
+                flags |= 2;
+            }
+            if can_traverse {
+                flags |= 4;
+            }
+            focus.set(953, FieldKind::Bool, PropertyValue::Bool(can_focus));
+            focus.set(954, FieldKind::Bool, PropertyValue::Bool(can_touch));
+            focus.set(955, FieldKind::Bool, PropertyValue::Bool(can_traverse));
+            focus.set(1033, FieldKind::Uint, PropertyValue::Uint(flags));
+            let edge = match node.attrs.get("edgeBehavior").map(String::as_str) {
+                Some("closedLoop") => 1,
+                Some("stop") => 2,
+                _ => 0,
+            };
+            if node.attrs.contains_key("edgeBehavior") {
+                focus.set(956, FieldKind::Uint, PropertyValue::Uint(edge));
+            }
             remember(&mut focus, node, index, ctx);
             file.objects.push(focus);
             crate::data::compile_bind_children(node, "FocusData", file, ctx);
+            true
+        }
+        "SemanticData" => {
+            let index = *next_index;
+            *next_index += 1;
+            let mut semantic = RivObject::new(668);
+            set_name(&mut semantic, node);
+            semantic.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+            semantic.set(982, FieldKind::Uint, PropertyValue::Uint(semantic_role(node.attrs.get("role").map(String::as_str))));
+            if let Some(label) = node.attrs.get("label") {
+                semantic.set(983, FieldKind::Bytes, PropertyValue::Bytes(label.clone().into_bytes()));
+            }
+            if let Some(value) = node.attrs.get("value") {
+                semantic.set(984, FieldKind::Bytes, PropertyValue::Bytes(value.clone().into_bytes()));
+            }
+            if let Some(hint) = node.attrs.get("hint") {
+                semantic.set(985, FieldKind::Bytes, PropertyValue::Bytes(hint.clone().into_bytes()));
+            }
+            if let Some(level) = node.attrs.get("headingLevel") {
+                semantic.set(986, FieldKind::Uint, PropertyValue::Uint(level.parse().unwrap_or(0)));
+            }
+            let mut traits = 0u64;
+            for (name, bit) in [
+                ("expandable", 1u64),
+                ("selectable", 2),
+                ("checkable", 4),
+                ("toggleable", 8),
+                ("requirable", 16),
+                ("enablable", 32),
+                ("focusable", 64),
+            ] {
+                if truthy_attr(node, name) {
+                    traits |= bit;
+                }
+            }
+            let mut states = 0u64;
+            for (name, bit) in [
+                ("expanded", 1u64),
+                ("selected", 2),
+                ("toggled", 16),
+                ("required", 32),
+                ("disabled", 64),
+                ("focused", 128),
+                ("hidden", 256),
+                ("liveRegion", 512),
+                ("readOnly", 1024),
+                ("modal", 2048),
+                ("obscured", 4096),
+                ("multiline", 8192),
+            ] {
+                if truthy_attr(node, name) {
+                    states |= bit;
+                }
+            }
+            match node.attrs.get("checked").map(String::as_str) {
+                Some("checked") | Some("true") => states |= 1 << 2,
+                Some("mixed") => states |= 2 << 2,
+                _ => {}
+            }
+            if traits != 0 {
+                semantic.set(987, FieldKind::Uint, PropertyValue::Uint(traits));
+            }
+            if states != 0 {
+                semantic.set(988, FieldKind::Uint, PropertyValue::Uint(states));
+            }
+            remember(&mut semantic, node, index, ctx);
+            file.objects.push(semantic);
+            crate::data::compile_bind_children(node, "SemanticData", file, ctx);
             true
         }
         _ => false,

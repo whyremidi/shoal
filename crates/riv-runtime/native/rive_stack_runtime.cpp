@@ -6,6 +6,9 @@
 #include "rive/input/focus_manager.hpp"
 #include "rive/input/focusable.hpp"
 #include "rive/input/gamepad_snapshot.hpp"
+#include "rive/input/scene_keys.hpp"
+#include "rive/semantic/semantic_manager.hpp"
+#include "rive/semantic/semantic_role.hpp"
 #include "rive/assets/file_asset.hpp"
 #include "rive/component.hpp"
 #include "rive/file.hpp"
@@ -70,6 +73,10 @@ struct Player
     rcp<FileAssetLoader> loader;
     rcp<AudioEngine> audio;
     std::vector<std::string> events;
+    SceneKeys keys;
+    std::string semanticsJson;
+    bool sawFocus = false;
+    bool focusCleared = false;
 };
 
 static void attach_audio(Player* player, uint32_t sample_rate)
@@ -748,13 +755,10 @@ int rive_stack_ensure_machine(Player* player)
     return 1;
 }
 
-int rive_stack_pointer(void* raw, int action, float x, float y)
+static void note_focus(Player* player);
+
+static int deliver_pointer(Player* player, int action, int pointerId, float x, float y)
 {
-    auto* player = static_cast<Player*>(raw);
-    if (!player || !player->artboard)
-    {
-        return 0;
-    }
     File::deterministicMode = true;
     player->hitName.clear();
     Vec2D point(x, y);
@@ -765,21 +769,26 @@ int rive_stack_pointer(void* raw, int action, float x, float y)
     {
         if (action == 1)
         {
-            result = player->machine->pointerDown(point);
+            result = player->machine->pointerDown(point, pointerId);
         }
         else if (action == 2)
         {
-            result = player->machine->pointerUp(point);
+            result = player->machine->pointerUp(point, pointerId);
+        }
+        else if (action == 3)
+        {
+            player->machine->pointerCancel(point, pointerId);
         }
         else
         {
-            result = player->machine->pointerMove(point);
+            result = player->machine->pointerMove(point, 0.0f, pointerId);
         }
         // Listener events reported by the pointer are applied, then cleared,
         // at the start of the next advance. Capture them first.
         harvest_events(player);
         player->machine->advanceAndApply(0.0f);
         harvest_events(player);
+        note_focus(player);
     }
     player->artboard->advance(0.0f);
     HitInfo info;
@@ -798,6 +807,26 @@ int rive_stack_pointer(void* raw, int action, float x, float y)
     return result == HitResult::none ? 1 : 2;
 }
 
+int rive_stack_pointer(void* raw, int action, float x, float y)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
+    return deliver_pointer(player, action, 0, x, y);
+}
+
+int rive_stack_touch(void* raw, int action, int pointer_id, float x, float y)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
+    return deliver_pointer(player, action, pointer_id, x, y);
+}
+
 int rive_stack_hit_name(const void* raw, char* out, size_t out_len)
 {
     auto* player = static_cast<const Player*>(raw);
@@ -809,9 +838,27 @@ int rive_stack_hit_name(const void* raw, char* out, size_t out_len)
     return 1;
 }
 
-static void focus_if_needed(Player* player)
+static void note_focus(Player* player)
 {
     if (!player->machine)
+    {
+        return;
+    }
+    FocusManager* manager = player->machine->focusManager();
+    if (manager && manager->primaryFocus() != nullptr)
+    {
+        player->sawFocus = true;
+        player->focusCleared = false;
+    }
+    else if (player->sawFocus)
+    {
+        player->focusCleared = true;
+    }
+}
+
+static void focus_if_needed(Player* player)
+{
+    if (!player->machine || player->focusCleared)
     {
         return;
     }
@@ -820,6 +867,7 @@ static void focus_if_needed(Player* player)
     {
         player->machine->focusNext();
     }
+    note_focus(player);
 }
 
 static rive::Key parse_key(int key)
@@ -839,15 +887,21 @@ int rive_stack_key(void* raw, int key, int modifiers, int pressed)
     {
         return 0;
     }
-    focus_if_needed(player);
-    player->machine->keyInput(
-        parse_key(key),
+    rive::Key parsed = parse_key(key);
+    if (parsed != rive::Key::tab)
+    {
+        focus_if_needed(player);
+    }
+    player->keys.key(
+        *player->machine,
+        parsed,
         static_cast<rive::KeyModifiers>(static_cast<uint8_t>(modifiers)),
         pressed != 0,
         false);
     harvest_events(player);
     player->machine->advanceAndApply(0.0f);
     harvest_events(player);
+    note_focus(player);
     player->holdPose = true;
     return 1;
 }
@@ -868,6 +922,7 @@ int rive_stack_gamepad_connect(void* raw, int device)
     bool needsAdvance = false;
     GamepadInputResult result = player->machine->gamepadConnected(snapshot, &needsAdvance);
     player->machine->advanceAndApply(0.0f);
+    note_focus(player);
     player->holdPose = true;
     return result == GamepadInputResult::success ? 1 : 0;
 }
@@ -887,6 +942,7 @@ int rive_stack_gamepad_change(void* raw, int device, int kind, int index, float 
     bool needsAdvance = false;
     GamepadInputResult result = player->machine->gamepadInputChanged(device, Span<const GamepadInputChange>(&change, 1), &needsAdvance);
     player->machine->advanceAndApply(0.0f);
+    note_focus(player);
     player->holdPose = true;
     return result == GamepadInputResult::success ? 1 : 0;
 }
@@ -1230,6 +1286,236 @@ int rive_stack_render_audio(
     {
         *out_duration = capture;
     }
+    return 1;
+}
+
+static const char* role_name(uint32_t role)
+{
+    switch (static_cast<SemanticRole>(role))
+    {
+        case SemanticRole::button:
+            return "button";
+        case SemanticRole::link:
+            return "link";
+        case SemanticRole::checkbox:
+            return "checkbox";
+        case SemanticRole::switchControl:
+            return "switchControl";
+        case SemanticRole::slider:
+            return "slider";
+        case SemanticRole::textField:
+            return "textField";
+        case SemanticRole::text:
+            return "text";
+        case SemanticRole::image:
+            return "image";
+        case SemanticRole::group:
+            return "group";
+        case SemanticRole::list:
+            return "list";
+        case SemanticRole::listItem:
+            return "listItem";
+        case SemanticRole::tab:
+            return "tab";
+        case SemanticRole::tabList:
+            return "tabList";
+        case SemanticRole::dialog:
+            return "dialog";
+        case SemanticRole::alertDialog:
+            return "alertDialog";
+        case SemanticRole::radioGroup:
+            return "radioGroup";
+        case SemanticRole::radioButton:
+            return "radioButton";
+        case SemanticRole::none:
+        default:
+            return "none";
+    }
+}
+
+static void json_escape(std::string& out, const std::string& value)
+{
+    out.push_back('"');
+    for (unsigned char ch : value)
+    {
+        switch (ch)
+        {
+            case '"':
+                out += "\\\"";
+                break;
+            case '\\':
+                out += "\\\\";
+                break;
+            case '\n':
+                out += "\\n";
+                break;
+            case '\r':
+                out += "\\r";
+                break;
+            case '\t':
+                out += "\\t";
+                break;
+            default:
+                if (ch < 0x20)
+                {
+                    char buf[8];
+                    std::snprintf(buf, sizeof(buf), "\\u%04x", ch);
+                    out += buf;
+                }
+                else
+                {
+                    out.push_back(static_cast<char>(ch));
+                }
+        }
+    }
+    out.push_back('"');
+}
+
+int rive_stack_semantics(void* raw, float time, char* out, size_t out_len, size_t* needed)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard)
+    {
+        return 0;
+    }
+    File::deterministicMode = true;
+    // The Rust host probes with a null buffer, then copies. drainDiff consumes
+    // the tree, so the copy must return the JSON built by the probe.
+    const bool reuse = out != nullptr && out_len > 0 && !player->semanticsJson.empty();
+    if (!reuse)
+    {
+    player->semanticsJson = "{\"root\":0,\"nodes\":[]}";
+    if (rive_stack_ensure_machine(player))
+    {
+        player->machine->enableSemantics();
+        if (time > 0.0f)
+        {
+            player->machine->advanceAndApply(time);
+        }
+        else
+        {
+            player->machine->advanceAndApply(0.0f);
+        }
+        player->artboard->advance(0.0f);
+        if (SemanticManager* manager = player->machine->semanticManager())
+        {
+            manager->markDirty();
+            SemanticsDiff diff = manager->drainDiff();
+            uint32_t root = diff.rootId != 0 ? diff.rootId : manager->rootId();
+            std::string json = "{\"root\":";
+            json += std::to_string(root);
+            json += ",\"nodes\":[";
+            bool first = true;
+            for (const SemanticsDiffNode& node : diff.added)
+            {
+                if (!first)
+                {
+                    json += ",";
+                }
+                first = false;
+                uint32_t parent = node.parentId < 0 ? root : static_cast<uint32_t>(node.parentId);
+                json += "{\"id\":";
+                json += std::to_string(node.id);
+                json += ",\"parentId\":";
+                json += std::to_string(parent);
+                json += ",\"role\":";
+                json_escape(json, role_name(node.role));
+                json += ",\"label\":";
+                json_escape(json, node.label);
+                json += ",\"value\":";
+                json_escape(json, node.value);
+                json += ",\"hint\":";
+                json_escape(json, node.hint);
+                json += ",\"headingLevel\":";
+                json += std::to_string(node.headingLevel);
+                json += ",\"traitFlags\":";
+                json += std::to_string(node.traitFlags);
+                json += ",\"stateFlags\":";
+                json += std::to_string(node.stateFlags);
+                json += ",\"minX\":";
+                json += std::to_string(node.minX);
+                json += ",\"minY\":";
+                json += std::to_string(node.minY);
+                json += ",\"maxX\":";
+                json += std::to_string(node.maxX);
+                json += ",\"maxY\":";
+                json += std::to_string(node.maxY);
+                json += ",\"children\":[";
+                bool child_first = true;
+                for (const SemanticsDiffNode& child : diff.added)
+                {
+                    uint32_t child_parent = child.parentId < 0 ? root : static_cast<uint32_t>(child.parentId);
+                    if (child_parent != node.id)
+                    {
+                        continue;
+                    }
+                    if (!child_first)
+                    {
+                        json += ",";
+                    }
+                    child_first = false;
+                    json += std::to_string(child.id);
+                }
+                json += "]}";
+            }
+            json += "]}";
+            player->semanticsJson = std::move(json);
+        }
+    }
+    }
+    if (needed)
+    {
+        *needed = player->semanticsJson.size();
+    }
+    if (!out || out_len == 0)
+    {
+        return 2;
+    }
+    if (player->semanticsJson.size() + 1 > out_len)
+    {
+        return 2;
+    }
+    std::memcpy(out, player->semanticsJson.c_str(), player->semanticsJson.size() + 1);
+    return 1;
+}
+
+int rive_stack_semantic_action(void* raw, int kind, int id)
+{
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !rive_stack_ensure_machine(player))
+    {
+        return 0;
+    }
+    File::deterministicMode = true;
+    player->machine->enableSemantics();
+    if (kind == 4)
+    {
+        player->machine->clearFocus();
+    }
+    else if (kind == 3)
+    {
+        if (SemanticManager* manager = player->machine->semanticManager())
+        {
+            manager->requestFocus(static_cast<uint32_t>(id));
+        }
+    }
+    else
+    {
+        SemanticActionType action = SemanticActionType::tap;
+        if (kind == 1)
+        {
+            action = SemanticActionType::increase;
+        }
+        else if (kind == 2)
+        {
+            action = SemanticActionType::decrease;
+        }
+        player->machine->fireSemanticAction(static_cast<uint32_t>(id), action);
+    }
+    harvest_events(player);
+    player->machine->advanceAndApply(0.0f);
+    harvest_events(player);
+    player->holdPose = true;
     return 1;
 }
 

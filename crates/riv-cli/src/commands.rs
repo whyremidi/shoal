@@ -223,6 +223,7 @@ pub fn screenshot(
     height: Option<u32>,
     seed: u32,
     fit: Option<&str>,
+    animation: Option<&str>,
     json_out: bool,
 ) -> u8 {
     let fit_code = match fit {
@@ -259,7 +260,12 @@ pub fn screenshot(
     if let Err(err) = riv_player::validate_screenshot_size(width, height) {
         return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
     }
-    match player.screenshot_with_fit(time, width, height, seed, fit_code) {
+    let frame = if let Some(name) = animation {
+        player.screenshot_animation(Some(name), time, width, height, seed)
+    } else {
+        player.screenshot_with_fit(time, width, height, seed, fit_code)
+    };
+    match frame {
         Ok(frame) => {
             if let Err(err) = write_png(output, &frame) {
                 return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
@@ -428,6 +434,61 @@ pub fn drive(
                 time = next;
                 outcome
             }
+            ["touch", kind, id, x, y] => {
+                let action = match *kind {
+                    "down" => 1,
+                    "up" => 2,
+                    "cancel" => 3,
+                    "move" => 0,
+                    _ => {
+                        return emit(
+                            json_out,
+                            false,
+                            "drive",
+                            vec![],
+                            json!({}),
+                            &format!("drive script line {} has an unknown touch phase", line_no + 1),
+                            2,
+                        );
+                    }
+                };
+                match player.touch(
+                    action,
+                    id.parse().unwrap_or(0),
+                    x.parse().unwrap_or(0.0),
+                    y.parse().unwrap_or(0.0),
+                ) {
+                    Ok(found) => {
+                        if found {
+                            hit = true;
+                            hit_name = player.hit_name();
+                        }
+                        Ok(())
+                    }
+                    Err(err) => Err(err),
+                }
+            }
+            ["semantic", "clear"] => player.semantic_action(4, 0),
+            ["semantic", action, id] => {
+                let kind = match *action {
+                    "tap" => 0,
+                    "increase" => 1,
+                    "decrease" => 2,
+                    "focus" => 3,
+                    _ => {
+                        return emit(
+                            json_out,
+                            false,
+                            "drive",
+                            vec![],
+                            json!({}),
+                            &format!("drive script line {} has an unknown semantic action", line_no + 1),
+                            2,
+                        );
+                    }
+                };
+                player.semantic_action(kind, id.parse().unwrap_or(0))
+            }
             ["pointer", kind, x, y] => {
                 let action = match *kind {
                     "down" => 1,
@@ -480,7 +541,7 @@ pub fn drive(
                     "drive",
                     vec![],
                     json!({}),
-                    &format!("drive script line {} is not time, pointer, key, or gamepad", line_no + 1),
+                    &format!("drive script line {} is not time, pointer, touch, semantic, key, or gamepad", line_no + 1),
                     2,
                 );
             }
@@ -506,6 +567,47 @@ pub fn drive(
             )
         }
         Err(err) => emit(json_out, false, "drive", vec![], json!({}), &err.message, 1),
+    }
+}
+
+pub fn semantics(path: &Path, artboard: Option<&str>, time: f32, json_out: bool) -> u8 {
+    let bytes = match load_riv_bytes(path) {
+        Ok(bytes) => bytes,
+        Err(message) => {
+            return emit(json_out, false, "semantics", vec![], json!({}), &message, 1);
+        }
+    };
+    let (dir, default_artboard) = playback_context(path);
+    let selected = artboard.or(default_artboard.as_deref());
+    let mut player = match Player::load_with_assets(&bytes, dir.as_deref(), selected) {
+        Ok(player) => player,
+        Err(err) => {
+            return emit(json_out, false, "semantics", vec![], json!({}), &err.message, 1);
+        }
+    };
+    match player.semantics_json(time) {
+        Ok(tree) => {
+            let parsed: serde_json::Value = serde_json::from_str(&tree).unwrap_or(json!({"root": 0, "nodes": []}));
+            let artboard_name = selected
+                .map(str::to_string)
+                .or_else(|| player.artboard_name(0))
+                .unwrap_or_else(|| "Main".into());
+            emit(
+                json_out,
+                true,
+                "semantics",
+                vec![],
+                json!({
+                    "artboard": artboard_name,
+                    "time": time,
+                    "root": parsed.get("root").cloned().unwrap_or(json!(0)),
+                    "nodes": parsed.get("nodes").cloned().unwrap_or(json!([])),
+                }),
+                "semantics",
+                0,
+            )
+        }
+        Err(err) => emit(json_out, false, "semantics", vec![], json!({}), &err.message, 1),
     }
 }
 

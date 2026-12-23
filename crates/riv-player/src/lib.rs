@@ -85,6 +85,24 @@ impl Player {
         self.native.pointer(action, x, y)
     }
 
+    pub fn touch(
+        &mut self,
+        action: i32,
+        pointer_id: i32,
+        x: f32,
+        y: f32,
+    ) -> Result<bool, RuntimeError> {
+        self.native.touch(action, pointer_id, x, y)
+    }
+
+    pub fn semantics_json(&mut self, time: f32) -> Result<String, RuntimeError> {
+        self.native.semantics_json(time)
+    }
+
+    pub fn semantic_action(&mut self, kind: i32, id: i32) -> Result<(), RuntimeError> {
+        self.native.semantic_action(kind, id)
+    }
+
     pub fn advance_scene(&mut self, seconds: f32) -> Result<(), RuntimeError> {
         self.native.advance_scene(seconds)
     }
@@ -172,6 +190,24 @@ impl Player {
         seed: u32,
     ) -> Result<Frame, RuntimeError> {
         self.screenshot_with_fit(time, width, height, seed, 1)
+    }
+
+    pub fn screenshot_animation(
+        &mut self,
+        animation: Option<&str>,
+        time: f32,
+        width: u32,
+        height: u32,
+        seed: u32,
+    ) -> Result<Frame, RuntimeError> {
+        validate_screenshot_size(width, height).map_err(|message| RuntimeError { message })?;
+        self.native.apply_animation(animation, time)?;
+        let rgba = self.native.draw_rgba(width, height, seed, time)?;
+        Ok(Frame {
+            width,
+            height,
+            rgba,
+        })
     }
 
     pub fn screenshot_with_fit(

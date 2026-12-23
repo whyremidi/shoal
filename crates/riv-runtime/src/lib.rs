@@ -39,6 +39,21 @@ extern "C" {
     fn rive_stack_seek(player: *mut RawPlayer, seconds: f32) -> c_int;
     fn rive_stack_apply_animation(player: *mut RawPlayer, name: *const c_char, seconds: f32) -> c_int;
     fn rive_stack_pointer(player: *mut RawPlayer, action: c_int, x: f32, y: f32) -> c_int;
+    fn rive_stack_touch(
+        player: *mut RawPlayer,
+        action: c_int,
+        pointer_id: c_int,
+        x: f32,
+        y: f32,
+    ) -> c_int;
+    fn rive_stack_semantics(
+        player: *mut RawPlayer,
+        time: f32,
+        out: *mut c_char,
+        out_len: usize,
+        needed: *mut usize,
+    ) -> c_int;
+    fn rive_stack_semantic_action(player: *mut RawPlayer, kind: c_int, id: c_int) -> c_int;
     fn rive_stack_key(player: *mut RawPlayer, key: c_int, modifiers: c_int, pressed: c_int) -> c_int;
     fn rive_stack_gamepad_connect(player: *mut RawPlayer, device: c_int) -> c_int;
     fn rive_stack_gamepad_change(
@@ -258,6 +273,62 @@ impl NativePlayer {
             })
         } else {
             Ok(ok == 2)
+        }
+    }
+
+    pub fn touch(
+        &mut self,
+        action: i32,
+        pointer_id: i32,
+        x: f32,
+        y: f32,
+    ) -> Result<bool, RuntimeError> {
+        let ok = unsafe { rive_stack_touch(self.raw, action, pointer_id, x, y) };
+        if ok == 0 {
+            Err(RuntimeError {
+                message: last_error_or("touch failed"),
+            })
+        } else {
+            Ok(ok == 2)
+        }
+    }
+
+    pub fn semantics_json(&mut self, time: f32) -> Result<String, RuntimeError> {
+        let mut needed = 0usize;
+        let probe = unsafe {
+            rive_stack_semantics(self.raw, time, ptr::null_mut(), 0, &mut needed)
+        };
+        if probe == 0 {
+            return Err(RuntimeError {
+                message: last_error_or("semantics failed"),
+            });
+        }
+        let mut buf = vec![0u8; needed.saturating_add(1).max(1)];
+        let ok = unsafe {
+            rive_stack_semantics(
+                self.raw,
+                time,
+                buf.as_mut_ptr() as *mut c_char,
+                buf.len(),
+                &mut needed,
+            )
+        };
+        if ok != 1 {
+            return Err(RuntimeError {
+                message: last_error_or("semantics failed"),
+            });
+        }
+        Ok(c_buf_to_string(&buf))
+    }
+
+    pub fn semantic_action(&mut self, kind: i32, id: i32) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_semantic_action(self.raw, kind, id) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("semantic action failed"),
+            })
         }
     }
 
