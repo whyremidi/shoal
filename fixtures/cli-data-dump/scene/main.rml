@@ -1,0 +1,46 @@
+<Rive version="1" kind="fragment">
+  <DataEnumCustom name="Mode">
+    <DataEnumValue key="idle" value="Idle"/>
+    <DataEnumValue key="run" value="Run"/>
+  </DataEnumCustom>
+  <ViewModel name="Team">
+    <ViewModelPropertyString name="name"/>
+    <ViewModelInstance name="TeamDefault">
+      <ViewModelInstanceString name="name" propertyValue="A"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <ViewModel name="Car">
+    <ViewModelPropertyNumber name="speed"/>
+    <ViewModelPropertyString name="name"/>
+    <ViewModelPropertyBoolean name="on"/>
+    <ViewModelPropertyColor name="paint"/>
+    <ViewModelPropertyEnumCustom name="mode" enum="Mode"/>
+    <ViewModelPropertyTrigger name="go"/>
+    <ViewModelPropertyViewModel name="team" viewModel="Team"/>
+    <ViewModelInstance name="Default">
+      <ViewModelInstanceNumber name="speed" propertyValue="0"/>
+      <ViewModelInstanceString name="name" propertyValue="Parked"/>
+      <ViewModelInstanceBoolean name="on" propertyValue="false"/>
+      <ViewModelInstanceColor name="paint" propertyValue="FF000000"/>
+      <ViewModelInstanceEnum name="mode" propertyValue="idle"/>
+    </ViewModelInstance>
+    <ViewModelInstance name="Car1">
+      <ViewModelInstanceNumber name="speed" propertyValue="12"/>
+      <ViewModelInstanceString name="name" propertyValue="Shoal"/>
+      <ViewModelInstanceBoolean name="on" propertyValue="false"/>
+      <ViewModelInstanceColor name="paint" propertyValue="FF3366FF"/>
+      <ViewModelInstanceEnum name="mode" propertyValue="idle"/>
+      <ViewModelInstanceViewModel name="team" propertyValue="TeamDefault"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <Artboard name="Main" width="400" height="400" viewModel="Car">
+    <Shape name="Bar" x="200" y="200">
+      <Rectangle name="BarPath" width="40" height="80">
+        <DataBind property="width" path="speed"/>
+      </Rectangle>
+      <Fill>
+        <SolidColor colorValue="FF3366FF"/>
+      </Fill>
+    </Shape>
+  </Artboard>
+</Rive>
