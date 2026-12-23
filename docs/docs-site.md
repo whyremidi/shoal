@@ -32,9 +32,9 @@ A page that only looks right in a browser is not enough. A clean `verify` does n
 
 The generator is `scripts/build-docs-site.py`. It writes `site/` from the markdown in `docs/` and `examples/`.
 
-`.github/workflows/pages.yml` builds that folder and deploys it to GitHub Pages.
+`.github/workflows/pages.yml` builds that folder and deploys it to GitHub Pages when a Pages site exists. If the site is missing, the workflow tries to enable GitHub Actions publishing. The default workflow token usually cannot create the site, so an administrator enables Pages at `https://github.com/whyremidi/shoal/settings/pages` with source GitHub Actions.
 
-The repository is private today. GitHub Pages for a private repository needs a plan that allows it, or the repository has to be public. Until Pages can publish, `site/` is still the site, and the workflow artifact is the built pages.
+The repository is private today. GitHub Pages for a private repository needs a plan that allows it, or the repository has to be public. Until Pages can publish, `site/` is still the site, the workflow artifact is the built pages, and the Pages workflow still succeeds after the build.
 
 The public URL, when Pages is enabled, is `https://whyremidi.github.io/shoal/`.
 
