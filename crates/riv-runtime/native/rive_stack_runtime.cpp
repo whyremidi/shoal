@@ -104,8 +104,8 @@ struct Player
     std::string boundInstanceName;
     std::string json;
     SceneKeys keys;
-    bool sawFocus = false;
-    bool focusCleared = false;
+    bool holdClearRelease = false;
+    int clearKey = 0;
 };
 
 static void attach_audio(Player* player, uint32_t sample_rate)
@@ -1262,8 +1262,6 @@ int rive_stack_apply_animation(void* raw, const char* name, float seconds)
     return 1;
 }
 
-static void note_focus(Player* player);
-
 int rive_stack_pointer(void* raw, int action, float x, float y)
 {
     auto* player = static_cast<Player*>(raw);
@@ -1296,7 +1294,6 @@ int rive_stack_pointer(void* raw, int action, float x, float y)
         harvest_events(player);
         player->machine->advanceAndApply(0.0f);
         harvest_events(player);
-        note_focus(player);
     }
     player->artboard->advance(0.0f);
     HitInfo info;
@@ -1326,27 +1323,19 @@ int rive_stack_hit_name(const void* raw, char* out, size_t out_len)
     return 1;
 }
 
-static void note_focus(Player* player)
+static bool primary_focused(Player* player)
 {
     if (!player->machine)
     {
-        return;
+        return false;
     }
     FocusManager* manager = player->machine->focusManager();
-    if (manager && manager->primaryFocus() != nullptr)
-    {
-        player->sawFocus = true;
-        player->focusCleared = false;
-    }
-    else if (player->sawFocus)
-    {
-        player->focusCleared = true;
-    }
+    return manager && manager->primaryFocus() != nullptr;
 }
 
 static void focus_if_needed(Player* player)
 {
-    if (!player->machine || player->focusCleared)
+    if (!player->machine)
     {
         return;
     }
@@ -1355,7 +1344,6 @@ static void focus_if_needed(Player* player)
     {
         player->machine->focusNext();
     }
-    note_focus(player);
 }
 
 static rive::Key parse_key(int key)
@@ -1376,20 +1364,38 @@ int rive_stack_key(void* raw, int key, int modifiers, int pressed)
         return 0;
     }
     rive::Key parsed = parse_key(key);
-    if (parsed != rive::Key::tab)
+    bool down = pressed != 0;
+    // Phase 3 focuses the first focusable node when nothing is focused. Tab
+    // moves focus itself. The release of the key that cleared focus stays
+    // clear so FocusActionClear is not undone before the next input line.
+    bool releaseHoldsClear = !down && player->holdClearRelease && player->clearKey == key;
+    if (parsed != rive::Key::tab && !releaseHoldsClear)
     {
         focus_if_needed(player);
     }
+    if (down)
+    {
+        player->holdClearRelease = false;
+    }
+    bool focusedBefore = primary_focused(player);
     player->keys.key(
         *player->machine,
         parsed,
         static_cast<rive::KeyModifiers>(static_cast<uint8_t>(modifiers)),
-        pressed != 0,
+        down,
         false);
     harvest_events(player);
     player->machine->advanceAndApply(0.0f);
     harvest_events(player);
-    note_focus(player);
+    if (down && focusedBefore && !primary_focused(player))
+    {
+        player->holdClearRelease = true;
+        player->clearKey = key;
+    }
+    if (!down && player->holdClearRelease && player->clearKey == key)
+    {
+        player->holdClearRelease = false;
+    }
     player->holdPose = true;
     return 1;
 }
@@ -1410,7 +1416,6 @@ int rive_stack_gamepad_connect(void* raw, int device)
     bool needsAdvance = false;
     GamepadInputResult result = player->machine->gamepadConnected(snapshot, &needsAdvance);
     player->machine->advanceAndApply(0.0f);
-    note_focus(player);
     player->holdPose = true;
     return result == GamepadInputResult::success ? 1 : 0;
 }
@@ -1430,7 +1435,6 @@ int rive_stack_gamepad_change(void* raw, int device, int kind, int index, float 
     bool needsAdvance = false;
     GamepadInputResult result = player->machine->gamepadInputChanged(device, Span<const GamepadInputChange>(&change, 1), &needsAdvance);
     player->machine->advanceAndApply(0.0f);
-    note_focus(player);
     player->holdPose = true;
     return result == GamepadInputResult::success ? 1 : 0;
 }
@@ -1442,6 +1446,7 @@ int rive_stack_gamepad_disconnect(void* raw, int device)
     {
         return 0;
     }
+    focus_if_needed(player);
     bool needsAdvance = false;
     GamepadInputResult result = player->machine->gamepadDisconnected(device, &needsAdvance);
     player->machine->advanceAndApply(0.0f);
@@ -2051,7 +2056,6 @@ int rive_stack_touch(void* raw, int action, int id, float x, float y)
         harvest_events(player);
         player->machine->advanceAndApply(0.0f);
         harvest_events(player);
-        note_focus(player);
     }
     player->artboard->advance(0.0f);
     HitInfo info;
@@ -2121,7 +2125,6 @@ int rive_stack_semantic_focus(void* raw, uint32_t id)
         manager->requestFocus(id);
     }
     player->machine->advanceAndApply(0.0f);
-    note_focus(player);
     player->holdPose = true;
     return 1;
 }
@@ -2135,7 +2138,6 @@ int rive_stack_semantic_clear(void* raw)
     }
     player->machine->clearFocus();
     player->machine->advanceAndApply(0.0f);
-    note_focus(player);
     player->holdPose = true;
     return 1;
 }

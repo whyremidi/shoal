@@ -1011,7 +1011,16 @@ pub fn compile_child(
                 semantic.set(988, FieldKind::Uint, PropertyValue::Uint(states));
             }
             remember(&mut semantic, node, index, ctx);
+            let object_index = file.objects.len();
             file.objects.push(semantic);
+            if let Some(target) = node.attrs.get("target") {
+                ctx.pending.push(Pending::Id {
+                    object: object_index,
+                    key: PROP_PARENT_ID,
+                    name: target.clone(),
+                    node: node.clone(),
+                });
+            }
             crate::data::compile_bind_children(node, "SemanticData", file, ctx);
             true
         }
