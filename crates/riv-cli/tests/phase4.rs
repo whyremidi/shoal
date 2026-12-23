@@ -744,10 +744,9 @@ fn earlier_phase_fixtures_still_parse() {
     let text = String::from_utf8(help.stdout).unwrap();
     for later in ["data-dump", "semantics", "render-audio"] {
         assert!(
-            !text
-                .lines()
+            text.lines()
                 .any(|line| line.trim_start().starts_with(later)),
-            "Phase 4 command {later} is specified, not required to ship in this freeze:\n{text}"
+            "Phase 4 command {later} should be in help:\n{text}"
         );
     }
 }

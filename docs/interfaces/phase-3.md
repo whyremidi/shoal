@@ -75,4 +75,4 @@ When the script does not name `--animation` and the file has a state machine, `t
 
 ## Playback
 
-The player host loads the default artboard, prefers the default state machine, and can send pointer, keyboard, and gamepad input. Touch, semantic actions, and data set stay later phases.
+The player host loads the default artboard, prefers the default state machine, and can send pointer, keyboard, and gamepad input. Touch, semantic actions, and data set shipped in Phase 4.

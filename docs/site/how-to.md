@@ -46,7 +46,7 @@ A scroll view clips its content and places a `ScrollConstraint` on the scrolling
 Resize the artboard to the screenshot size:
 
 ```bash
-shoal screenshot demo --output fit-layout.png --width 200 --height 200 --fit layout
+shoal screenshot fixtures/phase4-release-layout-data --output fit-layout.png --width 200 --height 200 --fit layout
 shoal schema LayoutComponent --format=json
 shoal schema ScrollConstraint --format=json
 ```
@@ -70,6 +70,38 @@ shoal schema Shape --bindable --format=json
 
 Look at the PNG. The bound rectangle should be wider than the authored `40`.
 
+## Dump bound values
+
+```bash
+shoal data-dump fixtures/phase4-release-layout-data --artboard Main --instance Default --format=json
+```
+
+That dump prints `level` `160` and `label` `Shoal`. `drive` can change a live value on `fixtures/cli-data-dump`:
+
+```text
+data set speed 320
+time 0
+```
+
+The bound bar is wider in that capture. `data fire` fires a trigger.
+
+## Read the accessibility tree
+
+`SemanticData` names a role and a label on its target. `FocusData` can set `canFocus`, `canTouch`, `canTraverse`, and `edgeBehavior`.
+
+```bash
+shoal semantics fixtures/semantics-focus --format=json
+```
+
+Play and Pause appear as buttons. A hidden node stays out of the tree. Use a listed node id in `drive`:
+
+```text
+semantic tap 1
+time 0.1
+```
+
+`semantic focus` requests focus. `semantic clear` clears it. Touch lines are `touch down`, `touch move`, `touch up`, and `touch cancel`.
+
 ## Render timeline audio
 
 An `AudioAsset` names an MP3, WAV, or FLAC file and may set `volume`. A clip is an `AudioAsset` whose bytes are the clipped range. Embedded export writes the clip bytes. Referenced export keeps a name the loader can open. `BlobAsset` stores a custom file the same way. `AudioEvent` names its sound with `asset`. `OpenUrlEvent` uses `url` and `target` (`blank` or `self`). A timeline fires audio with `KeyFrameCallback`.
@@ -77,9 +109,11 @@ An `AudioAsset` names an MP3, WAV, or FLAC file and may set `volume`. A clip is 
 `render-audio` mixes timeline and event audio and writes a PCM 16-bit WAV. It needs no audio device. Script audio is not mixed.
 
 ```bash
-shoal render-audio demo --output demo.wav
+shoal render-audio fixtures/cli-audio --output tone.wav --animation tone
 shoal schema AudioAsset --format=json
 ```
+
+Name `--animation` when the timeline fires the sound.
 
 ## Import a playable file
 

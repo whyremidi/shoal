@@ -4,15 +4,22 @@
 
 ## Start
 
-- [README](README.md): current `main`, including layout, data binding, audio, and the CLI
+- [README](README.md): current `main`, including layout, data binding, audio, accessibility, and the CLI
 - [Spec](docs/spec.md): scope, CLI contract, and phases
 - [Phase 2 interfaces](docs/interfaces/phase-2.md): RML, sheet, drive, preview
 - [Phase 3 interfaces](docs/interfaces/phase-3.md): timelines, state machines, listeners, rigs, keyboard, and gamepad
-- [Phase 4 interfaces](docs/interfaces/phase-4.md): layout, data binding, audio, and events
+- [Phase 4 interfaces](docs/interfaces/phase-4.md): layout, data binding, audio, events, focus, and semantics
 - [Docs site](docs/docs-site.md): Diátaxis pages, llms.txt, and GitHub Pages
-- [Agent notes](AGENTS.md): the verify, screenshot, and sheet loop
+- [Agent notes](AGENTS.md): the verify, screenshot, sheet, data-dump, semantics, and render-audio loop
 - [Examples](examples/README.md): visual projects an agent can rebuild
+- [Phase 4 layout and data fixture](fixtures/phase4-release-layout-data/scene/main.rml): layout plus a number bind. `data-dump` prints `level` 160 and `label` Shoal
+- [Semantics and focus fixture](fixtures/semantics-focus/scene/main.rml): Play and Pause buttons. `semantics` lists the tree
+- [Audio fixture](fixtures/cli-audio/scene/main.rml): timeline audio. `render-audio --animation tone` writes a WAV
 - [Data bind fixture](fixtures/data-number-bind/scene/main.rml): a number bind that changes drawn width
 - [Converter fixture](fixtures/data-converters/scene/main.rml): view models and converters
 - [RTL fixture](fixtures/text-rtl/scene/main.rml): right-to-left text
 - [Fallback fixture](fixtures/text-fallback/scene/main.rml): a character outside the embedded font
+
+## Commands
+
+`create`, `verify`, `inspect`, `schema`, `export`, `screenshot`, `import`, `sheet`, `drive`, `data-dump`, `semantics`, `render-audio`, `preview`.

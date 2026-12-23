@@ -1,0 +1,27 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Artboard" width="400" height="200" defaultStateMachine="Main">
+    <Node name="Play" x="120" y="100">
+      <SemanticData name="PlaySemantics" role="button" label="Play" hint="Start playback" focusable="true"/>
+      <Shape name="PlayFill" x="0" y="0">
+        <Rectangle width="120" height="64"/>
+        <Fill><SolidColor colorValue="FF3366FF"/></Fill>
+      </Shape>
+    </Node>
+    <LinearAnimation name="idle" fps="60" duration="30" loop="loop">
+      <KeyedObject object="Play">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="1"/>
+          <KeyFrameDouble frame="30" value="1"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <StateMachine name="Main">
+      <StateMachineLayer name="Layer">
+        <EntryState name="Entry"><StateTransition to="Idle"/></EntryState>
+        <AnyState name="Any"/>
+        <ExitState name="Exit"/>
+        <AnimationState name="Idle" animation="idle"/>
+      </StateMachineLayer>
+    </StateMachine>
+  </Artboard>
+</Rive>

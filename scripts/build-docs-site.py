@@ -267,16 +267,16 @@ def homepage() -> str:
     <section class="wrap section">
       <div class="section-head">
         <div>
-          <p class="kicker">Current main</p>
-          <h2>Layout, data binding, audio, and the CLI</h2>
+          <p class="kicker">v0.4.0</p>
+          <h2>Layout, data binding, audio, and accessibility</h2>
         </div>
-        <p>The latest tagged release is v0.3.0. Layout, data binding, and audio are on <code>main</code> and are not in that tag.</p>
+        <p>v0.4.0 ships layout, data binding, audio, accessibility, and the <code>data-dump</code>, <code>semantics</code>, and <code>render-audio</code> commands.</p>
       </div>
       <div class="feature-grid">
         <article class="feature reveal"><h3>Layout</h3><p>Row, column, grid, and stack containers, with fixed, hug, and fill sizing, plus scrolling. <code>screenshot --fit layout</code> resizes the artboard to the host viewport.</p></article>
-        <article class="feature reveal"><h3>Data binding</h3><p>View models, binds, and converters other than script converters. A number bind can change a drawn property while the file plays.</p></article>
+        <article class="feature reveal"><h3>Data binding</h3><p>View models, binds, and converters other than script converters. <code>data-dump</code> prints bound values for an artboard instance.</p></article>
         <article class="feature reveal"><h3>Audio</h3><p>MP3, WAV, and FLAC assets, clipped audio, and events. <code>render-audio</code> writes a WAV with no audio device.</p></article>
-        <article class="feature reveal"><h3>CLI</h3><p><code>create</code>, <code>verify</code>, <code>inspect</code>, <code>schema</code>, <code>export</code>, <code>screenshot</code>, <code>import</code>, <code>sheet</code>, <code>drive</code>, <code>preview</code>, and <code>render-audio</code>.</p></article>
+        <article class="feature reveal"><h3>Accessibility</h3><p><code>SemanticData</code> roles and labels, focus traversal, and touch. <code>semantics</code> writes the accessibility tree.</p></article>
       </div>
     </section>
 
@@ -304,7 +304,7 @@ def homepage() -> str:
 shoal verify demo --format=json
 shoal export demo --output demo.riv
 shoal screenshot demo --output demo.png</code></pre>
-      <p class="lede">Agents should read <a href="llms.txt">llms.txt</a> and the markdown twin of each page. Current <code>main</code> does not add <code>data-dump</code> or <code>semantics</code>.</p>
+      <p class="lede">Agents should read <a href="llms.txt">llms.txt</a> and the markdown twin of each page. The Phase 4 loop also runs <code>data-dump</code>, <code>semantics</code>, and <code>render-audio</code>.</p>
     </section>
   </main>
 """

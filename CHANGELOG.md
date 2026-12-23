@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+Phase 4.
+
+- Layout containers, row, column, grid, and stack, with fixed, hug, and fill sizing, padding, gap, alignment, wrap, nested leaves, scrolling, and `screenshot --fit layout`.
+- Data binding: view models and instances, property types, binds, converters, lists, property groups, and stateful nested artboards.
+- Audio assets, clips, blobs, events, and `render-audio` WAV capture with no audio device.
+- Focus, semantics, reduced motion, and touch. `data-dump` and `semantics` print JSON. `drive` gains touch, semantic actions, and data set.
+- Phase 1 starter export bytes, Phase 2 pointer `drive`, and Phase 3 keyboard and state-machine loops stay the same.
+
 ## 0.3.0
 
 Phase 3.

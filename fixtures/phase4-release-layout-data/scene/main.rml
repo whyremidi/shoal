@@ -1,0 +1,33 @@
+<Rive version="1" kind="fragment">
+  <ViewModel name="Meter">
+    <ViewModelPropertyNumber name="level"/>
+    <ViewModelPropertyString name="label"/>
+    <ViewModelInstance name="Default">
+      <ViewModelInstanceNumber name="level" propertyValue="160"/>
+      <ViewModelInstanceString name="label" propertyValue="Shoal"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <Artboard name="Main" width="400" height="200" style="RowStyle" viewModel="Meter">
+    <LayoutComponentStyle name="RowStyle" layoutType="row" flexDirection="row" layoutAlignment="centerLeft"/>
+    <LayoutComponent name="Left" width="200" height="200" style="LeftStyle">
+      <LayoutComponentStyle name="LeftStyle" layoutType="stack"/>
+      <LayoutSizingStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"/>
+      <Shape name="LeftFill">
+        <LayoutParticipant/>
+        <Rectangle width="200" height="200"/>
+        <Fill><SolidColor colorValue="FFCC2233"/></Fill>
+      </Shape>
+    </LayoutComponent>
+    <LayoutComponent name="Right" width="200" height="200" style="RightStyle">
+      <LayoutComponentStyle name="RightStyle" layoutType="stack"/>
+      <LayoutSizingStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"/>
+      <Shape name="Bar">
+        <LayoutParticipant/>
+        <Rectangle name="BarPath" width="40" height="80">
+          <DataBind property="width" path="level"/>
+        </Rectangle>
+        <Fill><SolidColor colorValue="FF2266CC"/></Fill>
+      </Shape>
+    </LayoutComponent>
+  </Artboard>
+</Rive>

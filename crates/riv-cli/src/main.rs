@@ -52,6 +52,8 @@ enum Commands {
         seed: u32,
         #[arg(long)]
         fit: Option<String>,
+        #[arg(long)]
+        animation: Option<String>,
     },
     Import {
         riv: PathBuf,
@@ -82,7 +84,22 @@ enum Commands {
         #[arg(long, default_value_t = 1)]
         seed: u32,
     },
-    #[command(hide = true)]
+    DataDump {
+        path: PathBuf,
+        #[arg(long)]
+        artboard: Option<String>,
+        #[arg(long)]
+        instance: Option<String>,
+        #[arg(long, default_value_t = 0.0)]
+        time: f32,
+    },
+    Semantics {
+        path: PathBuf,
+        #[arg(long)]
+        artboard: Option<String>,
+        #[arg(long, default_value_t = 0.0)]
+        time: f32,
+    },
     RenderAudio {
         path: PathBuf,
         #[arg(long)]
@@ -139,7 +156,18 @@ fn main() -> ExitCode {
             height,
             seed,
             fit,
-        } => commands::screenshot(&path, &output, time, width, height, seed, fit.as_deref(), json),
+            animation,
+        } => commands::screenshot(
+            &path,
+            &output,
+            time,
+            width,
+            height,
+            seed,
+            fit.as_deref(),
+            animation.as_deref(),
+            json,
+        ),
         Commands::Import { riv, project } => commands::import(&riv, &project, json),
         Commands::Sheet {
             path,
@@ -156,6 +184,17 @@ fn main() -> ExitCode {
             animation,
             seed,
         } => commands::drive(&path, &script, &output, animation.as_deref(), seed, json),
+        Commands::DataDump {
+            path,
+            artboard,
+            instance,
+            time,
+        } => commands::data_dump(&path, artboard.as_deref(), instance.as_deref(), time, json),
+        Commands::Semantics {
+            path,
+            artboard,
+            time,
+        } => commands::semantics(&path, artboard.as_deref(), time, json),
         Commands::RenderAudio {
             path,
             output,

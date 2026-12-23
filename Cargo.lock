@@ -389,7 +389,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "riv-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -405,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "riv-editor"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "riv-format",
  "riv-player",
@@ -414,11 +414,11 @@ dependencies = [
 
 [[package]]
 name = "riv-format"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "riv-player"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "png",
  "riv-format",
@@ -428,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "riv-project"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "png",
  "quick-xml",
@@ -439,7 +439,7 @@ dependencies = [
 
 [[package]]
 name = "riv-runtime"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cc",
 ]
