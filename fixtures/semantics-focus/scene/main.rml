@@ -1,0 +1,122 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="200" defaultStateMachine="Main">
+    <Node name="Play" x="100" y="100">
+      <FocusData name="PlayFocus" canFocus="true" canTouch="true" canTraverse="true" edgeBehavior="closedLoop"/>
+      <SemanticData name="PlaySemantics" role="button" label="Play" hint="Start playback" focusable="true"/>
+      <Shape name="PlayFill" x="0" y="0">
+        <Rectangle width="120" height="64"/>
+        <Fill><SolidColor colorValue="FF555555"/></Fill>
+      </Shape>
+      <Shape name="PlayMark" x="0" y="0" opacity="0">
+        <Rectangle width="80" height="32"/>
+        <Fill><SolidColor colorValue="FF22AA66"/></Fill>
+      </Shape>
+    </Node>
+    <Node name="Pause" x="300" y="100">
+      <FocusData name="PauseFocus" canFocus="true" canTouch="true" canTraverse="true" edgeBehavior="closedLoop"/>
+      <SemanticData name="PauseSemantics" role="button" label="Pause" hint="Pause playback" focusable="true"/>
+      <Shape name="PauseFill" x="0" y="0">
+        <Rectangle width="120" height="64"/>
+        <Fill><SolidColor colorValue="FF555555"/></Fill>
+      </Shape>
+      <Shape name="PauseMark" x="0" y="0" opacity="0">
+        <Rectangle width="80" height="32"/>
+        <Fill><SolidColor colorValue="FF2266CC"/></Fill>
+      </Shape>
+    </Node>
+    <Node name="Secret" x="200" y="180">
+      <SemanticData name="SecretSemantics" role="text" label="Secret" hidden="true"/>
+      <Shape name="SecretFill" x="0" y="0">
+        <Rectangle width="40" height="16"/>
+        <Fill><SolidColor colorValue="FF222222"/></Fill>
+      </Shape>
+    </Node>
+    <LinearAnimation name="idle" fps="60" duration="30" loop="loop">
+      <KeyedObject object="PlayMark">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="0"/>
+          <KeyFrameDouble frame="30" value="0"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject object="PauseMark">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="0"/>
+          <KeyFrameDouble frame="30" value="0"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="playLit" fps="60" duration="30" loop="loop">
+      <KeyedObject object="PlayMark">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="1"/>
+          <KeyFrameDouble frame="30" value="1"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject object="PauseMark">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="0"/>
+          <KeyFrameDouble frame="30" value="0"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="pauseLit" fps="60" duration="30" loop="loop">
+      <KeyedObject object="PlayMark">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="0"/>
+          <KeyFrameDouble frame="30" value="0"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject object="PauseMark">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble frame="0" value="1"/>
+          <KeyFrameDouble frame="30" value="1"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <StateMachine name="Main">
+      <StateMachineLayer name="Layer">
+        <EntryState name="Entry"><StateTransition to="Idle"/></EntryState>
+        <AnyState name="Any"/>
+        <ExitState name="Exit"/>
+        <AnimationState name="Idle" animation="idle">
+          <StateTransition to="PlayFocused" duration="0">
+            <TransitionFocusCondition>
+              <TransitionPropertyComponentComparator object="Play"/>
+            </TransitionFocusCondition>
+          </StateTransition>
+          <StateTransition to="PauseFocused" duration="0">
+            <TransitionFocusCondition>
+              <TransitionPropertyComponentComparator object="Pause"/>
+            </TransitionFocusCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState name="PlayFocused" animation="playLit">
+          <StateTransition to="PauseFocused" duration="0">
+            <TransitionFocusCondition>
+              <TransitionPropertyComponentComparator object="Pause"/>
+            </TransitionFocusCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState name="PauseFocused" animation="pauseLit">
+          <StateTransition to="PlayFocused" duration="0">
+            <TransitionFocusCondition>
+              <TransitionPropertyComponentComparator object="Play"/>
+            </TransitionFocusCondition>
+          </StateTransition>
+        </AnimationState>
+      </StateMachineLayer>
+      <StateMachineListener target="Play" listener="click">
+        <FocusActionTarget target="Play"/>
+        <ListenerInputTypeSemantic>
+          <SemanticInput actionType="tap"/>
+        </ListenerInputTypeSemantic>
+      </StateMachineListener>
+      <StateMachineListener target="Pause" listener="click">
+        <FocusActionTraversal traversalKind="next"/>
+      </StateMachineListener>
+      <StateMachineListener target="Play" listener="keyboard" key="escape" phase="down">
+        <FocusActionClear/>
+      </StateMachineListener>
+    </StateMachine>
+  </Artboard>
+</Rive>
