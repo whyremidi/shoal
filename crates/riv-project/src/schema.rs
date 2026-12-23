@@ -355,7 +355,7 @@ fn phase3_types() -> Vec<SchemaType> {
         ty("FocusActionTarget", 652, vec![prop("target", 952, "id", false, false)]),
         ty("FocusActionTraversal", 672, vec![prop("traversalKind", 1011, "uint", false, false)]),
         ty("FocusActionClear", 1037, vec![]),
-        ty("TransitionFocusCondition", 1038, vec![]),
+        ty("TransitionFocusCondition", 1038, vec![prop("opValue", 650, "uint", false, false)]),
         ty("TransitionPropertyComponentComparator", 667, vec![prop("objectId", 977, "id", false, false)]),
         ty("RootBone", 41, vec![
             prop("x", 90, "float", true, true),

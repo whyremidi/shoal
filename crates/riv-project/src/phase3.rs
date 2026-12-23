@@ -386,8 +386,13 @@ fn compile_condition(node: &RmlNode, inputs: &[String], file: &mut RivFile, ctx:
         let mut condition = RivObject::new(1038);
         if let Some(op) = node.attrs.get("opValue").or_else(|| node.attrs.get("op")) {
             let value = match op.as_str() {
-                "notEqual" | "1" => 1,
-                _ => 0,
+                "equal" => 0,
+                "notEqual" => 1,
+                "lessThanOrEqual" => 2,
+                "greaterThanOrEqual" => 3,
+                "lessThan" => 4,
+                "greaterThan" => 5,
+                other => other.parse().unwrap_or(0),
             };
             condition.set(650, FieldKind::Uint, PropertyValue::Uint(value));
         }

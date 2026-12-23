@@ -536,6 +536,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("FocusActionTarget", "target")
             | ("FocusActionTraversal", "traversalKind")
             | ("SemanticInput", "actionType")
+            | ("TransitionFocusCondition", "opValue" | "op")
             | ("TransitionPropertyComponentComparator", "object" | "objectId")
             | (
                 "LayoutComponent",
