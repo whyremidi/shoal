@@ -1,6 +1,10 @@
 use crate::assets::{
     asset_kind, outline_text, parse_psd, parse_svg, read_asset, AssetKind, SvgKind,
 };
+use crate::audio::{
+    asset_declarations, declared_kind, declared_name, declared_volume, is_audio_file, DeclaredAsset,
+    PROP_ASSET_ID, PROP_ASSET_NAME, PROP_AUDIO_VOLUME, TYPE_AUDIO_ASSET, TYPE_BLOB_ASSET,
+};
 use crate::diagnostic::Diagnostic;
 use crate::manifest::load_manifest;
 use crate::rml::{parse_project_rml, RmlNode};
@@ -72,8 +76,8 @@ pub struct CompiledProject {
 
 pub(crate) struct AssetSlot {
     pub(crate) index: u64,
-    kind: AssetKind,
-    bytes: Vec<u8>,
+    pub(crate) kind: AssetKind,
+    pub(crate) bytes: Vec<u8>,
 }
 
 pub(crate) struct Ctx<'a> {
@@ -265,18 +269,26 @@ fn collect_assets(nodes: &[RmlNode], ctx: &mut Ctx, file: &mut RivFile) {
         walk(node, &mut names);
     }
     names.sort();
+    let declarations = asset_declarations(nodes);
     for name in names {
         let lower = name.to_ascii_lowercase();
         if lower.ends_with(".svg") || lower.ends_with(".psd") {
             continue;
         }
-        let Some(kind) = asset_kind(&name) else {
+        let declared = declared_kind(&declarations, &name);
+        let kind = if declared == Some(DeclaredAsset::Blob) {
+            AssetKind::Blob
+        } else if declared == Some(DeclaredAsset::Audio) || is_audio_file(&name) {
+            AssetKind::Audio
+        } else if let Some(kind) = asset_kind(&name) {
+            kind
+        } else {
             ctx.diagnostics.push(Diagnostic::error(
                 "asset.unsupported",
                 name.clone(),
                 1,
                 1,
-                format!("asset {name} is not a supported image or font"),
+                format!("asset {name} is not a supported image, font, audio, or blob"),
             ));
             continue;
         };
@@ -285,14 +297,34 @@ fn collect_assets(nodes: &[RmlNode], ctx: &mut Ctx, file: &mut RivFile) {
         };
         let embed = !referenced_asset(nodes, &name);
         let index = ctx.assets.len() as u64;
-        let type_key = if kind == AssetKind::Font {
-            TYPE_FONT_ASSET
-        } else {
-            TYPE_IMAGE_ASSET
+        let type_key = match kind {
+            AssetKind::Font => TYPE_FONT_ASSET,
+            AssetKind::Audio => TYPE_AUDIO_ASSET,
+            AssetKind::Blob => TYPE_BLOB_ASSET,
+            AssetKind::Image => TYPE_IMAGE_ASSET,
         };
         let mut asset = RivObject::new(type_key);
-        asset.set(203, FieldKind::Bytes, PropertyValue::Bytes(loaded.name.clone().into_bytes()));
-        asset.set(204, FieldKind::Uint, PropertyValue::Uint(index));
+        let display_name = declared_name(&declarations, &name);
+        let asset_name = referenced_file_asset_name(
+            kind,
+            embed,
+            display_name.as_deref(),
+            &loaded.name,
+        );
+        asset.set(
+            PROP_ASSET_NAME,
+            FieldKind::Bytes,
+            PropertyValue::Bytes(asset_name.into_bytes()),
+        );
+        asset.set(PROP_ASSET_ID, FieldKind::Uint, PropertyValue::Uint(index));
+        if kind == AssetKind::Audio {
+            let volume = declared_volume(&declarations, &name).unwrap_or(1.0);
+            asset.set(
+                PROP_AUDIO_VOLUME,
+                FieldKind::Float,
+                PropertyValue::Float(volume),
+            );
+        }
         file.objects.push(asset);
         if embed {
             let mut contents = RivObject::new(TYPE_FILE_CONTENTS);
@@ -307,6 +339,30 @@ fn collect_assets(nodes: &[RmlNode], ctx: &mut Ctx, file: &mut RivFile) {
                 bytes: loaded.bytes,
             },
         );
+    }
+}
+
+/// Referenced audio and blobs omit bytes, so the stored name must still lead
+/// the loader to the source file. A display name that is the file name or its
+/// stem stays. Any other display name is replaced with the source file name.
+fn referenced_file_asset_name(
+    kind: AssetKind,
+    embed: bool,
+    display_name: Option<&str>,
+    file_name: &str,
+) -> String {
+    let display = display_name.unwrap_or(file_name);
+    if embed || (kind != AssetKind::Audio && kind != AssetKind::Blob) {
+        return display.to_string();
+    }
+    let stem = Path::new(file_name)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or(file_name);
+    if display == file_name || display == stem {
+        display.to_string()
+    } else {
+        file_name.to_string()
     }
 }
 
@@ -1038,6 +1094,9 @@ pub(crate) fn compile_child(
         other if crate::layout::compile_child(node, parent_id, next_index, file, ctx) => {
             let _ = other;
         }
+        other if crate::audio::compile_child(node, parent_id, next_index, file, ctx) => {
+            let _ = other;
+        }
         other if crate::phase3::compile_child(node, parent_id, next_index, file, ctx) => {
             let _ = other;
         }
@@ -1593,6 +1652,8 @@ pub(crate) fn property_key(name: &str) -> Option<u16> {
         "length" => 89,
         "drawableFlags" => 129,
         "drawTargetId" | "drawOrder" => 121,
+        "trigger" => crate::audio::PROP_EVENT_TRIGGER,
+        "volume" => crate::audio::PROP_AUDIO_VOLUME,
         other => crate::layout::property_key(other).or_else(|| other.parse().ok())?,
     })
 }

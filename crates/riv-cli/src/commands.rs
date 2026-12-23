@@ -509,6 +509,123 @@ pub fn drive(
     }
 }
 
+pub fn render_audio(
+    path: &Path,
+    output: &Path,
+    animation: Option<&str>,
+    time: f32,
+    duration: Option<f32>,
+    sample_rate: u32,
+    json_out: bool,
+) -> u8 {
+    let mut player = match load_player(path) {
+        Ok(player) => player,
+        Err(message) => {
+            return emit(json_out, false, "render-audio", vec![], json!({}), &message, 1);
+        }
+    };
+    let duration = duration.or_else(|| default_audio_duration(path, animation));
+    match player.render_audio(animation, time, duration, sample_rate) {
+        Ok(capture) => {
+            if let Err(err) = write_wav(output, &capture) {
+                return emit(json_out, false, "render-audio", vec![], json!({}), &err, 1);
+            }
+            let peak = capture
+                .samples
+                .iter()
+                .map(|sample| sample.abs())
+                .fold(0.0f32, f32::max)
+                .clamp(0.0, 1.0);
+            emit(
+                json_out,
+                true,
+                "render-audio",
+                vec![],
+                json!({
+                    "path": output.display().to_string(),
+                    "sampleRate": capture.sample_rate,
+                    "channels": capture.channels,
+                    "frames": capture.frames,
+                    "duration": capture.duration,
+                    "peak": peak,
+                }),
+                &format!("wrote {}", output.display()),
+                0,
+            )
+        }
+        Err(err) => emit(
+            json_out,
+            false,
+            "render-audio",
+            vec![],
+            json!({}),
+            &err.message,
+            1,
+        ),
+    }
+}
+
+fn default_audio_duration(path: &Path, animation: Option<&str>) -> Option<f32> {
+    let bytes = load_riv_bytes(path).ok()?;
+    let file = read_riv(&bytes).ok()?;
+    if animation.is_none() && file.objects.iter().any(|object| object.type_key == 53) {
+        return Some(1.0);
+    }
+    let animations: Vec<_> = file
+        .objects
+        .iter()
+        .filter(|object| object.type_key == 31)
+        .collect();
+    let chosen = if let Some(name) = animation {
+        animations.iter().copied().find(|object| {
+            object
+                .property(55)
+                .and_then(|property| property.value.as_str())
+                == Some(name)
+        })
+    } else {
+        animations.first().copied()
+    }?;
+    let fps = chosen
+        .property(56)
+        .and_then(|property| property.value.as_uint())
+        .unwrap_or(60)
+        .max(1) as f32;
+    let frames = chosen
+        .property(57)
+        .and_then(|property| property.value.as_uint())
+        .unwrap_or(0) as f32;
+    Some(frames / fps)
+}
+
+fn write_wav(path: &Path, capture: &riv_player::AudioCapture) -> Result<(), String> {
+    let channels = capture.channels.max(1) as u16;
+    let bits = 16u16;
+    let frames = capture.frames;
+    let data_bytes = frames * u32::from(channels) * u32::from(bits / 8);
+    let mut bytes = Vec::with_capacity(44 + data_bytes as usize);
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    bytes.extend_from_slice(b"WAVE");
+    bytes.extend_from_slice(b"fmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&channels.to_le_bytes());
+    bytes.extend_from_slice(&capture.sample_rate.to_le_bytes());
+    let byte_rate = capture.sample_rate * u32::from(channels) * u32::from(bits / 8);
+    bytes.extend_from_slice(&byte_rate.to_le_bytes());
+    let block_align = channels * (bits / 8);
+    bytes.extend_from_slice(&block_align.to_le_bytes());
+    bytes.extend_from_slice(&bits.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data_bytes.to_le_bytes());
+    for sample in &capture.samples {
+        let pcm = (sample.clamp(-1.0, 1.0) * i16::MAX as f32) as i16;
+        bytes.extend_from_slice(&pcm.to_le_bytes());
+    }
+    fs::write(path, bytes).map_err(|err| err.to_string())
+}
+
 pub fn preview(path: &Path, port: u16, set: &[String], save: bool, json_out: bool) -> u8 {
     if set.len() == 3 {
         if let Err(err) = riv_editor::set_property(path, &set[0], &set[1], &set[2]) {

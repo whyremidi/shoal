@@ -82,6 +82,20 @@ enum Commands {
         #[arg(long, default_value_t = 1)]
         seed: u32,
     },
+    #[command(hide = true)]
+    RenderAudio {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        animation: Option<String>,
+        #[arg(long, default_value_t = 0.0)]
+        time: f32,
+        #[arg(long)]
+        duration: Option<f32>,
+        #[arg(long = "sample-rate", default_value_t = 48000)]
+        sample_rate: u32,
+    },
     Preview {
         path: PathBuf,
         #[arg(long, default_value_t = 4173)]
@@ -142,6 +156,22 @@ fn main() -> ExitCode {
             animation,
             seed,
         } => commands::drive(&path, &script, &output, animation.as_deref(), seed, json),
+        Commands::RenderAudio {
+            path,
+            output,
+            animation,
+            time,
+            duration,
+            sample_rate,
+        } => commands::render_audio(
+            &path,
+            &output,
+            animation.as_deref(),
+            time,
+            duration,
+            sample_rate,
+            json,
+        ),
         Commands::Preview {
             path,
             port,
