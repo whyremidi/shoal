@@ -4,7 +4,7 @@ Shoal is an open-source animation toolkit. A person or a coding agent edits a te
 
 A project is a folder: `shoal.toml`, `scene/*.rml`, and `assets/`. The CLI binary is `shoal`. Create, verify, inspect, schema, export, and import run locally. They need no account and no network.
 
-The latest tagged release is [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0). Current `main` also authors the data binding described below.
+The latest tagged release is [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0). Current `main` also authors the data binding and audio described below.
 
 ## What you can author
 
@@ -14,6 +14,7 @@ The latest tagged release is [v0.3.0](https://github.com/whyremidi/shoal/release
 - Pointer, keyboard, and gamepad input through `drive`. A keyboard or gamepad listener needs `FocusData` on its target.
 - Bones, skins, weights, meshes, joysticks, and constraints, including follow-path.
 - Data binding: view models and instances, property types, binds, converters other than script converters, lists, property groups, and stateful nested artboards.
+- Audio and events: MP3, WAV, and FLAC assets, clipped audio, blob files, and `Event`, `OpenUrlEvent`, and `AudioEvent` objects. `render-audio` writes a WAV with no audio device.
 
 Twenty-four visual examples live in [examples/](examples/README.md). Data-binding fixtures live in `fixtures/data-number-bind` and `fixtures/data-converters`.
 
@@ -33,6 +34,17 @@ shoal schema Shape --bindable --format=json
 ```
 
 The type and property contract is [docs/interfaces/phase-4.md](docs/interfaces/phase-4.md).
+
+## Audio and events
+
+An `AudioAsset` names an MP3, WAV, or FLAC file and may set `volume`. A clip is an `AudioAsset` whose bytes are the clipped range. Embedded export writes the clip bytes. Referenced export keeps a name the loader can open. `BlobAsset` stores a custom file the same way. `AudioEvent` names its sound with `asset`. `OpenUrlEvent` uses `url` and `target` (`blank` or `self`). A timeline fires audio with `KeyFrameCallback`.
+
+`render-audio` mixes timeline and event audio and writes a PCM 16-bit WAV. It needs no audio device. Script audio is not mixed.
+
+```bash
+shoal render-audio demo --output demo.wav
+shoal schema AudioAsset --format=json
+```
 
 ## Build
 
@@ -61,6 +73,7 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 ./target/release/shoal import demo.riv --project imported
 ./target/release/shoal sheet demo --output sheet.png
 ./target/release/shoal drive demo --script drive.txt --output frame.png
+./target/release/shoal render-audio demo --output demo.wav
 ./target/release/shoal preview demo --set Color colorValue FF00AA00 --save
 ```
 
@@ -74,11 +87,11 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 
 GitHub releases attach a Linux `shoal` binary with playback linked. [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0) is the current tag. [v0.1.0-alpha.2](https://github.com/whyremidi/shoal/releases/tag/v0.1.0-alpha.2) stays available. The machine still needs EGL and OpenGL libraries to screenshot. Create, verify, export, and import stay local and offline.
 
-Data binding is on `main` and is not in the v0.3.0 tag.
+Data binding and audio are on `main` and are not in the v0.3.0 tag.
 
 ## Not on current main
 
-Current `main` does not author layout containers, scrolling, audio clips, `data-dump`, `semantics`, or `render-audio`. Full focus traversal and semantics are also still later work. Export is deterministic and does not insert a splash or watermark.
+Current `main` does not author layout containers, scrolling, `data-dump`, or `semantics`. Full focus traversal and semantics are also still later work. Export is deterministic and does not insert a splash or watermark.
 
 ## Docs
 
