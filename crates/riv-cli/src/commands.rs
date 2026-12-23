@@ -473,6 +473,38 @@ pub fn drive(
                 index.parse().unwrap_or(0),
                 value.parse().unwrap_or(0.0),
             ),
+            ["touch", kind, id, x, y] => {
+                let action = match *kind {
+                    "down" => 1,
+                    "up" => 2,
+                    "cancel" => 3,
+                    _ => 0,
+                };
+                match player.touch(
+                    action,
+                    id.parse().unwrap_or(0),
+                    x.parse().unwrap_or(0.0),
+                    y.parse().unwrap_or(0.0),
+                ) {
+                    Ok(found) => {
+                        if found {
+                            hit = true;
+                            hit_name = player.hit_name();
+                        }
+                        Ok(())
+                    }
+                    Err(err) => Err(err),
+                }
+            }
+            ["semantic", "tap", id] => player.semantic_action(0, id.parse().unwrap_or(0)),
+            ["semantic", "increase", id] => player.semantic_action(1, id.parse().unwrap_or(0)),
+            ["semantic", "decrease", id] => player.semantic_action(2, id.parse().unwrap_or(0)),
+            ["semantic", "focus", id] => player.semantic_focus(id.parse().unwrap_or(0)),
+            ["semantic", "clear"] => player.semantic_clear(),
+            ["data", "set", path, rest @ ..] if !rest.is_empty() => {
+                player.data_set(path, &rest.join(" "))
+            }
+            ["data", "fire", path] => player.data_fire(path),
             _ => {
                 return emit(
                     json_out,
@@ -480,7 +512,10 @@ pub fn drive(
                     "drive",
                     vec![],
                     json!({}),
-                    &format!("drive script line {} is not time, pointer, key, or gamepad", line_no + 1),
+                    &format!(
+                        "drive script line {} is not time, pointer, key, gamepad, touch, semantic, or data",
+                        line_no + 1
+                    ),
                     2,
                 );
             }
@@ -506,6 +541,43 @@ pub fn drive(
             )
         }
         Err(err) => emit(json_out, false, "drive", vec![], json!({}), &err.message, 1),
+    }
+}
+
+pub fn data_dump(
+    path: &Path,
+    artboard: Option<&str>,
+    instance: Option<&str>,
+    time: f32,
+    json_out: bool,
+) -> u8 {
+    let mut player = match load_player_artboard(path, artboard) {
+        Ok(player) => player,
+        Err(message) => return emit(json_out, false, "data-dump", vec![], json!({}), &message, 1),
+    };
+    if let Err(err) = player.bind_instance(instance) {
+        return emit(json_out, false, "data-dump", vec![], json!({}), &err.message, 1);
+    }
+    match player.data_dump(time) {
+        Ok(payload) => {
+            let result = serde_json::from_str(&payload).unwrap_or(json!({}));
+            emit(json_out, true, "data-dump", vec![], result, "dumped", 0)
+        }
+        Err(err) => emit(json_out, false, "data-dump", vec![], json!({}), &err.message, 1),
+    }
+}
+
+pub fn semantics(path: &Path, artboard: Option<&str>, time: f32, json_out: bool) -> u8 {
+    let mut player = match load_player_artboard(path, artboard) {
+        Ok(player) => player,
+        Err(message) => return emit(json_out, false, "semantics", vec![], json!({}), &message, 1),
+    };
+    match player.semantics(time) {
+        Ok(payload) => {
+            let result = serde_json::from_str(&payload).unwrap_or(json!({}));
+            emit(json_out, true, "semantics", vec![], result, "semantics", 0)
+        }
+        Err(err) => emit(json_out, false, "semantics", vec![], json!({}), &err.message, 1),
     }
 }
 
@@ -679,9 +751,14 @@ fn key_code(name: &str) -> i32 {
 }
 
 fn load_player(path: &Path) -> Result<Player, String> {
+    load_player_artboard(path, None)
+}
+
+fn load_player_artboard(path: &Path, artboard: Option<&str>) -> Result<Player, String> {
     let bytes = load_riv_bytes(path)?;
-    let (dir, artboard) = playback_context(path);
-    Player::load_with_assets(&bytes, dir.as_deref(), artboard.as_deref()).map_err(|err| err.message)
+    let (dir, default_artboard) = playback_context(path);
+    let chosen = artboard.or(default_artboard.as_deref());
+    Player::load_with_assets(&bytes, dir.as_deref(), chosen).map_err(|err| err.message)
 }
 
 fn playback_context(path: &Path) -> (Option<PathBuf>, Option<String>) {

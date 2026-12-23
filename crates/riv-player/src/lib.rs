@@ -85,6 +85,46 @@ impl Player {
         self.native.pointer(action, x, y)
     }
 
+    pub fn select_artboard(&mut self, name: &str) -> Result<(), RuntimeError> {
+        self.native.select_artboard(name)
+    }
+
+    pub fn bind_instance(&mut self, instance: Option<&str>) -> Result<(), RuntimeError> {
+        self.native.bind_instance(instance)
+    }
+
+    pub fn data_dump(&mut self, time: f32) -> Result<String, RuntimeError> {
+        self.native.data_dump(time)
+    }
+
+    pub fn data_set(&mut self, path: &str, value: &str) -> Result<(), RuntimeError> {
+        self.native.data_set(path, value)
+    }
+
+    pub fn data_fire(&mut self, path: &str) -> Result<(), RuntimeError> {
+        self.native.data_fire(path)
+    }
+
+    pub fn semantics(&mut self, time: f32) -> Result<String, RuntimeError> {
+        self.native.semantics(time)
+    }
+
+    pub fn touch(&mut self, action: i32, id: i32, x: f32, y: f32) -> Result<bool, RuntimeError> {
+        self.native.touch(action, id, x, y)
+    }
+
+    pub fn semantic_action(&mut self, action: i32, id: u32) -> Result<(), RuntimeError> {
+        self.native.semantic_action(action, id)
+    }
+
+    pub fn semantic_focus(&mut self, id: u32) -> Result<(), RuntimeError> {
+        self.native.semantic_focus(id)
+    }
+
+    pub fn semantic_clear(&mut self) -> Result<(), RuntimeError> {
+        self.native.semantic_clear()
+    }
+
     pub fn advance_scene(&mut self, seconds: f32) -> Result<(), RuntimeError> {
         self.native.advance_scene(seconds)
     }

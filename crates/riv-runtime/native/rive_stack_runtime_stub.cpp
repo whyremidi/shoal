@@ -78,5 +78,51 @@ int rive_stack_draw_rgba_fit(void*, uint32_t, uint32_t, uint32_t, float, uint32_
     }
     return 0;
 }
+int rive_stack_bind_instance(void*, const char*, char* err, size_t err_len)
+{
+    if (err && err_len)
+    {
+        snprintf(err, err_len, "%s", g_error);
+    }
+    return 0;
+}
+int rive_stack_data_dump(void*, float, char* err, size_t err_len)
+{
+    if (err && err_len)
+    {
+        snprintf(err, err_len, "%s", g_error);
+    }
+    return 0;
+}
+int rive_stack_data_set(void*, const char*, const char*, char* err, size_t err_len)
+{
+    if (err && err_len)
+    {
+        snprintf(err, err_len, "%s", g_error);
+    }
+    return 0;
+}
+int rive_stack_data_fire(void*, const char*, char* err, size_t err_len)
+{
+    if (err && err_len)
+    {
+        snprintf(err, err_len, "%s", g_error);
+    }
+    return 0;
+}
+int rive_stack_semantics(void*, float, char* err, size_t err_len)
+{
+    if (err && err_len)
+    {
+        snprintf(err, err_len, "%s", g_error);
+    }
+    return 0;
+}
+size_t rive_stack_json_len(void*) { return 0; }
+int rive_stack_json_copy(void*, char*, size_t) { return 0; }
+int rive_stack_touch(void*, int, int, float, float) { return 0; }
+int rive_stack_semantic_action(void*, int, uint32_t) { return 0; }
+int rive_stack_semantic_focus(void*, uint32_t) { return 0; }
+int rive_stack_semantic_clear(void*) { return 0; }
 const char* rive_stack_last_error(void) { return g_error; }
 }
