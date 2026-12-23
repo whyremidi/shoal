@@ -4,7 +4,7 @@ Shoal is an open-source animation toolkit. A person or a coding agent edits a te
 
 A project is a folder: `shoal.toml`, `scene/*.rml`, and `assets/`. The CLI binary is `shoal`. Create, verify, inspect, schema, export, and import run locally. They need no account and no network.
 
-The latest tagged release is [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0). Current `main` also authors the layout, data binding, and audio described below.
+This tree is ready for the [v0.4.0](https://github.com/whyremidi/shoal/releases/tag/v0.4.0) Phase 4 release. The earlier [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0) release stays available. Layout, data binding, audio, and accessibility described below ship in v0.4.0.
 
 ## What you can author
 
@@ -89,6 +89,8 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 ./target/release/shoal import demo.riv --project imported
 ./target/release/shoal sheet demo --output sheet.png
 ./target/release/shoal drive demo --script drive.txt --output frame.png
+./target/release/shoal data-dump fixtures/phase4-release-layout-data --artboard Main --instance Default --format=json
+./target/release/shoal semantics fixtures/semantics-focus --format=json
 ./target/release/shoal render-audio demo --output demo.wav
 ./target/release/shoal preview demo --set Color colorValue FF00AA00 --save
 ```
@@ -101,13 +103,13 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 
 ## Download
 
-GitHub releases attach a Linux `shoal` binary with playback linked. [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0) is the current tag. [v0.1.0-alpha.2](https://github.com/whyremidi/shoal/releases/tag/v0.1.0-alpha.2) stays available. The machine still needs EGL and OpenGL libraries to screenshot. Create, verify, export, and import stay local and offline.
+GitHub releases attach a Linux `shoal` binary with playback linked. [v0.4.0](https://github.com/whyremidi/shoal/releases/tag/v0.4.0) is the Phase 4 release. [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0) stays available. [v0.1.0-alpha.2](https://github.com/whyremidi/shoal/releases/tag/v0.1.0-alpha.2) stays available. The machine still needs EGL and OpenGL libraries to screenshot. Create, verify, export, and import stay local and offline.
 
-Layout, data binding, and audio are on `main` and are not in the v0.3.0 tag.
+Layout, data binding, audio, `data-dump`, and `semantics` ship in v0.4.0. They are not in the v0.3.0 tag.
 
-## Not on current main
+## Not in this release
 
-Current `main` does not add `data-dump` or `semantics`. Full focus traversal and semantics are still later work. Export is deterministic and does not insert a splash or watermark.
+v0.4.0 does not add scripting or GPU completeness. Those stay later phases. Export is deterministic and does not insert a splash or watermark.
 
 ## Docs
 
