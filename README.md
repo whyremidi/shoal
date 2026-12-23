@@ -16,8 +16,9 @@ This tree is ready for the [v0.4.0](https://github.com/whyremidi/shoal/releases/
 - Layout: row, column, grid, and stack containers, fixed, hug, and fill sizing, padding, gap, alignment, wrap, nested layout leaves, and scrolling. `screenshot --fit layout` resizes the artboard to the host viewport.
 - Data binding: view models and instances, property types, binds, converters other than script converters, lists, property groups, and stateful nested artboards.
 - Audio and events: MP3, WAV, and FLAC assets, clipped audio, blob files, and `Event`, `OpenUrlEvent`, and `AudioEvent` objects. `render-audio` writes a WAV with no audio device.
+- Accessibility and focus: `SemanticData` roles and labels, `FocusData` traversal, focus actions, semantic listeners, and touch. `semantics` writes the accessibility tree. Reduced motion is a bound property the author reads.
 
-Twenty-four visual examples live in [examples/](examples/README.md). Data-binding fixtures live in `fixtures/data-number-bind` and `fixtures/data-converters`.
+Twenty-four visual examples live in [examples/](examples/README.md). Data-binding fixtures live in `fixtures/data-number-bind` and `fixtures/data-converters`. Accessibility and focus live in `fixtures/semantics-focus`.
 
 ## Data binding
 
@@ -32,6 +33,12 @@ shoal verify fixtures/data-number-bind --format=json
 shoal screenshot fixtures/data-number-bind --output /tmp/bind.png
 shoal schema ViewModel --format=json
 shoal schema Shape --bindable --format=json
+```
+
+`data-dump` prints the bound values for an artboard instance. In `fixtures/phase4-release-layout-data`, the default instance dumps `level` `160` and `label` `Shoal`. `drive` can `data set` a path or `data fire` a trigger. Later `time` lines see the new value.
+
+```bash
+shoal data-dump fixtures/phase4-release-layout-data --artboard Main --instance Default --format=json
 ```
 
 The type and property contract is [docs/interfaces/phase-4.md](docs/interfaces/phase-4.md).
@@ -57,9 +64,30 @@ An `AudioAsset` names an MP3, WAV, or FLAC file and may set `volume`. A clip is 
 `render-audio` mixes timeline and event audio and writes a PCM 16-bit WAV. It needs no audio device. Script audio is not mixed.
 
 ```bash
-shoal render-audio demo --output demo.wav
+shoal render-audio fixtures/cli-audio --output tone.wav --animation tone
 shoal schema AudioAsset --format=json
 ```
+
+Name `--animation` when the timeline fires the sound. Default sample rate is 48000.
+
+## Accessibility and focus
+
+`SemanticData` is a child of its target. It uses `role`, `label`, `value`, `hint`, `headingLevel`, trait flags, and state flags. A hidden node stays out of the tree. A semantic listener uses `ListenerInputTypeSemantic` and `SemanticInput` with `actionType` `tap`, `increase`, or `decrease`.
+
+Phase 3 `FocusData` stays the attachment a keyboard or gamepad listener needs. Phase 4 authors `canFocus`, `canTouch`, `canTraverse`, and `edgeBehavior` (`parentScope`, `closedLoop`, or `stop`). `FocusActionTarget` names a target. `FocusActionTraversal` uses `traversalKind` `next`, `previous`, `up`, `down`, `left`, or `right`. `FocusActionClear` removes focus. `TransitionFocusCondition` tests whether a component holds focus.
+
+`semantics` writes the accessibility tree as JSON. The node ids are the ids `drive` uses in `semantic tap`, `semantic increase`, `semantic decrease`, `semantic focus`, and `semantic clear`. `drive` also accepts `touch down`, `touch move`, `touch up`, and `touch cancel`.
+
+Reduced motion is an ordinary bound property, commonly a boolean such as `prefersReducedMotion`. The runtime does not apply reduced motion on its own. In `fixtures/reduced-motion`, `data-dump` prints `prefersReducedMotion` `true`.
+
+```bash
+shoal semantics fixtures/semantics-focus --format=json
+shoal schema SemanticData --format=json
+shoal schema FocusData --format=json
+shoal data-dump fixtures/reduced-motion --format=json
+```
+
+In `fixtures/semantics-focus`, `semantics` lists Play and Pause as buttons. The hidden Secret node stays out of the tree.
 
 ## Build
 
@@ -91,7 +119,7 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 ./target/release/shoal drive demo --script drive.txt --output frame.png
 ./target/release/shoal data-dump fixtures/phase4-release-layout-data --artboard Main --instance Default --format=json
 ./target/release/shoal semantics fixtures/semantics-focus --format=json
-./target/release/shoal render-audio demo --output demo.wav
+./target/release/shoal render-audio fixtures/cli-audio --output tone.wav --animation tone
 ./target/release/shoal preview demo --set Color colorValue FF00AA00 --save
 ```
 
@@ -105,7 +133,7 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 
 GitHub releases attach a Linux `shoal` binary with playback linked. [v0.4.0](https://github.com/whyremidi/shoal/releases/tag/v0.4.0) is the Phase 4 release. [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0) stays available. [v0.1.0-alpha.2](https://github.com/whyremidi/shoal/releases/tag/v0.1.0-alpha.2) stays available. The machine still needs EGL and OpenGL libraries to screenshot. Create, verify, export, and import stay local and offline.
 
-Layout, data binding, audio, `data-dump`, and `semantics` ship in v0.4.0. They are not in the v0.3.0 tag.
+Layout, data binding, audio, accessibility, focus, `data-dump`, `semantics`, and `render-audio` ship in v0.4.0. They are not in the v0.3.0 tag.
 
 ## Not in this release
 
