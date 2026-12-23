@@ -1942,7 +1942,7 @@ int rive_stack_semantics(void* raw, float time, char* err, size_t err_len)
                 out << ",";
             }
             first = false;
-            uint32_t parent = node.parentId < 0 ? root : static_cast<uint32_t>(node.parentId);
+            uint32_t parent = node.parentId < 0 ? 0 : static_cast<uint32_t>(node.parentId);
             out << "{\"id\":" << node.id << ",\"parentId\":" << parent << ",\"role\":\""
                 << semantic_role_name(node.role) << "\",\"label\":\"" << json_escape(node.label)
                 << "\",\"value\":\"" << json_escape(node.value) << "\",\"hint\":\"" << json_escape(node.hint)
