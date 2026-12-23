@@ -130,10 +130,10 @@ Binary name: `shoal`. Do not name the binary `rive`.
 | `import` | Read a `.riv` into the text project, preserving unknown data | Phase 1 |
 | `preview` | Open the minimal editor on the project | Phase 2 |
 | `sheet` | Render a contact sheet of frames across a timeline or state machine | Phase 2 |
-| `drive` | Apply pointer, touch, key, gamepad, semantic action, data set, and time advance, then capture | Phase 3 for pointer, time, key, and gamepad; later phases add the remaining input kinds |
+| `drive` | Apply pointer, touch, key, gamepad, semantic action, data set, and time advance, then capture | Phase 3 for pointer, time, key, and gamepad; Phase 4 for touch, semantic action, and data set |
 | `data-dump` | Write bound view-model values as JSON | Phase 4 |
 | `semantics` | Write the accessibility tree as JSON | Phase 4 |
-| `render-audio` | Write script or timeline audio as WAV, with no audio device | Phase 4 |
+| `render-audio` | Write timeline and event audio as WAV, with no audio device | Phase 4 |
 | `test` | Run test scripts when scripting is present | Phase 5 |
 
 Phase 1 `drive` is not required. Phase 1 `screenshot` captures the default artboard at a documented time, default 0.
