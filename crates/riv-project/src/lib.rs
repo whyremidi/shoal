@@ -1,6 +1,7 @@
 mod assets;
 mod audio;
 mod compile;
+mod data;
 mod diagnostic;
 mod import;
 mod manifest;

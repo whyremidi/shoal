@@ -1,0 +1,10 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="400">
+    <Shape name="Bar" x="200" y="200">
+      <Rectangle name="BarPath" width="40" height="80"/>
+      <Fill>
+        <SolidColor colorValue="FF3366FF"/>
+      </Fill>
+    </Shape>
+  </Artboard>
+</Rive>

@@ -10,6 +10,8 @@
 #include "rive/component.hpp"
 #include "rive/file.hpp"
 #include "rive/file_asset_loader.hpp"
+#include "rive/viewmodel/viewmodel.hpp"
+#include "rive/viewmodel/viewmodel_instance.hpp"
 #include "rive/hit_info.hpp"
 #include "rive/layout.hpp"
 #include "rive/math/aabb.hpp"
@@ -105,6 +107,36 @@ static void harvest_events(Player* player)
         {
             player->events.push_back(event->name());
         }
+    }
+}
+
+void bind_default_view_model(Player* player)
+{
+    if (!player || !player->file || !player->artboard)
+    {
+        return;
+    }
+    for (ViewModel* viewModel : player->file->globalViewModels())
+    {
+        if (viewModel == nullptr)
+        {
+            continue;
+        }
+        auto global = player->file->createDefaultViewModelInstance(viewModel);
+        if (global)
+        {
+            player->artboard->setGlobalViewModelInstance(viewModel->name(), global);
+        }
+    }
+    auto instance = player->file->createDefaultViewModelInstance(player->artboard.get());
+    if (!instance)
+    {
+        return;
+    }
+    player->artboard->bindViewModelInstance(instance);
+    if (player->machine)
+    {
+        player->machine->bindViewModelInstance(instance);
     }
 }
 
@@ -561,6 +593,7 @@ void* rive_stack_load_with_assets(
     player->bytes.assign(bytes, bytes + len);
     player->loader = std::move(loader);
     attach_audio(player, AudioEngine::defaultSampleRate);
+    bind_default_view_model(player);
     player->artboard->advance(0.0f);
     return player;
 }
@@ -583,6 +616,7 @@ int rive_stack_select_artboard(void* raw, const char* name)
     player->events.clear();
     player->artboard = std::move(artboard);
     attach_audio(player, player->audio ? player->audio->sampleRate() : AudioEngine::defaultSampleRate);
+    bind_default_view_model(player);
     player->artboard->advance(0.0f);
     return 1;
 }
@@ -645,6 +679,7 @@ int rive_stack_seek(void* raw, float seconds)
     player->holdPose = false;
     player->animation.reset();
     player->artboard->reset();
+    bind_default_view_model(player);
     player->artboard->advance(0.0f);
     if (seconds > 0.0f)
     {
@@ -662,6 +697,7 @@ int rive_stack_apply_animation(void* raw, const char* name, float seconds)
     }
     File::deterministicMode = true;
     player->artboard->reset();
+    bind_default_view_model(player);
     player->artboard->advance(0.0f);
     std::unique_ptr<LinearAnimationInstance> animation;
     if (name && name[0])
@@ -708,6 +744,7 @@ int rive_stack_ensure_machine(Player* player)
         return 0;
     }
     player->machine->advanceAndApply(0.0f);
+    bind_default_view_model(player);
     return 1;
 }
 
@@ -929,6 +966,7 @@ int rive_stack_draw_rgba(void* raw,
     if (!player->holdPose)
     {
         player->artboard->reset();
+        bind_default_view_model(player);
         player->artboard->advance(0.0f);
         if (time > 0.0f)
         {
@@ -1049,6 +1087,7 @@ int rive_stack_render_audio(
     player->animation.reset();
     player->machine.reset();
     player->artboard->reset();
+    bind_default_view_model(player);
     player->artboard->advance(0.0f);
     attach_audio(player, rate);
 

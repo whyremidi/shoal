@@ -7,14 +7,8 @@ use riv_format::{FieldKind, PropertyValue, RivFile, RivObject, PROP_PARENT_ID};
 
 pub const TYPE_EVENT: u16 = 128;
 pub const TYPE_OPEN_URL_EVENT: u16 = 131;
-pub const TYPE_CUSTOM_NUMBER: u16 = 127;
-pub const TYPE_CUSTOM_BOOLEAN: u16 = 129;
-pub const TYPE_CUSTOM_STRING: u16 = 130;
 pub const TYPE_AUDIO_ASSET: u16 = 406;
 pub const TYPE_AUDIO_EVENT: u16 = 407;
-pub const TYPE_CUSTOM_COLOR: u16 = 592;
-pub const TYPE_CUSTOM_TRIGGER: u16 = 613;
-pub const TYPE_CUSTOM_ENUM: u16 = 616;
 pub const TYPE_BLOB_ASSET: u16 = 649;
 pub const TYPE_KEYFRAME_CALLBACK: u16 = 171;
 
@@ -112,15 +106,6 @@ pub fn compile_child(
             compile_event(node, parent_id, next_index, file, ctx);
             true
         }
-        "CustomPropertyNumber"
-        | "CustomPropertyString"
-        | "CustomPropertyBoolean"
-        | "CustomPropertyColor"
-        | "CustomPropertyTrigger"
-        | "CustomPropertyEnum" => {
-            compile_custom_property(node, parent_id, next_index, file, ctx);
-            true
-        }
         "AudioAsset" | "BlobAsset" => true,
         _ => false,
     }
@@ -185,70 +170,14 @@ fn compile_event(
         }
     }
     for child in &node.children {
-        compile_child(child, index, next_index, file, ctx);
-    }
-}
-
-fn compile_custom_property(
-    node: &RmlNode,
-    parent_id: u64,
-    next_index: &mut u64,
-    file: &mut RivFile,
-    ctx: &mut Ctx,
-) {
-    let index = *next_index;
-    *next_index += 1;
-    let type_key = match node.name.as_str() {
-        "CustomPropertyString" => TYPE_CUSTOM_STRING,
-        "CustomPropertyBoolean" => TYPE_CUSTOM_BOOLEAN,
-        "CustomPropertyColor" => TYPE_CUSTOM_COLOR,
-        "CustomPropertyTrigger" => TYPE_CUSTOM_TRIGGER,
-        "CustomPropertyEnum" => TYPE_CUSTOM_ENUM,
-        _ => TYPE_CUSTOM_NUMBER,
-    };
-    let mut property = RivObject::new(type_key);
-    set_name(&mut property, node);
-    property.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
-    match node.name.as_str() {
-        "CustomPropertyString" => {
-            let value = node
-                .attrs
-                .get("propertyValue")
-                .cloned()
-                .unwrap_or_default();
-            property.set(246, FieldKind::Bytes, PropertyValue::Bytes(value.into_bytes()));
+        if crate::data::is_bind_node(child) {
+            continue;
         }
-        "CustomPropertyBoolean" => {
-            let value = node.attrs.get("propertyValue").map(String::as_str) == Some("true");
-            property.set(245, FieldKind::Bool, PropertyValue::Bool(value));
-        }
-        "CustomPropertyColor" => {
-            if let Some(raw) = node.attrs.get("propertyValue") {
-                if let Ok(value) = u32::from_str_radix(raw.trim_start_matches('#'), 16) {
-                    property.set(836, FieldKind::Color, PropertyValue::Color(value));
-                }
-            }
-        }
-        "CustomPropertyEnum" => {
-            if let Some(value) = node.attrs.get("propertyValue") {
-                property.set(
-                    872,
-                    FieldKind::Uint,
-                    PropertyValue::Uint(value.parse().unwrap_or(0)),
-                );
-            }
-        }
-        "CustomPropertyTrigger" => {}
-        _ => {
-            property.set(
-                243,
-                FieldKind::Float,
-                PropertyValue::Float(parse_f32(node, "propertyValue", 0.0, ctx.diagnostics)),
-            );
+        if !compile_child(child, index, next_index, file, ctx) {
+            crate::data::compile_artboard_child(child, index, next_index, file, ctx);
         }
     }
-    remember(&mut property, node, index, ctx);
-    file.objects.push(property);
+    crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
 }
 
 pub fn write_keyframe_callback(frame: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
