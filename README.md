@@ -4,7 +4,7 @@ Shoal is an open-source animation toolkit. A person or a coding agent edits a te
 
 A project is a folder: `shoal.toml`, `scene/*.rml`, and `assets/`. The CLI binary is `shoal`. Create, verify, inspect, schema, export, and import run locally. They need no account and no network.
 
-The latest tagged release is [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0). Current `main` also authors the data binding and audio described below.
+The latest tagged release is [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0). Current `main` also authors the layout, data binding, and audio described below.
 
 ## What you can author
 
@@ -13,6 +13,7 @@ The latest tagged release is [v0.3.0](https://github.com/whyremidi/shoal/release
 - State machines, inputs, layers, transitions, conditions, blends, and listeners.
 - Pointer, keyboard, and gamepad input through `drive`. A keyboard or gamepad listener needs `FocusData` on its target.
 - Bones, skins, weights, meshes, joysticks, and constraints, including follow-path.
+- Layout: row, column, grid, and stack containers, fixed, hug, and fill sizing, padding, gap, alignment, wrap, nested layout leaves, and scrolling. `screenshot --fit layout` resizes the artboard to the host viewport.
 - Data binding: view models and instances, property types, binds, converters other than script converters, lists, property groups, and stateful nested artboards.
 - Audio and events: MP3, WAV, and FLAC assets, clipped audio, blob files, and `Event`, `OpenUrlEvent`, and `AudioEvent` objects. `render-audio` writes a WAV with no audio device.
 
@@ -34,6 +35,20 @@ shoal schema Shape --bindable --format=json
 ```
 
 The type and property contract is [docs/interfaces/phase-4.md](docs/interfaces/phase-4.md).
+
+## Layout and scrolling
+
+An artboard or a `LayoutComponent` is a layout container. It names a `LayoutComponentStyle` with `style`. `layoutType` is `row`, `column`, `grid`, or `stack`. Sizing uses `layoutWidthScaleType` and `layoutHeightScaleType`: `fixed`, `hug`, or `fill`. A shape, text, or image joins its parent layout with a `LayoutParticipant` child.
+
+A scroll view clips its content and places a `ScrollConstraint` on the scrolling content. `interactive="true"` lets the view scroll.
+
+`screenshot --fit layout` resizes the artboard to the screenshot size. `--width 200 --height 200 --fit layout` writes a 200 by 200 PNG.
+
+```bash
+shoal screenshot demo.riv --output fit-layout.png --width 200 --height 200 --fit layout
+shoal schema LayoutComponent --format=json
+shoal schema ScrollConstraint --format=json
+```
 
 ## Audio and events
 
@@ -70,6 +85,7 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 ./target/release/shoal schema Rectangle --format=json
 ./target/release/shoal export demo --output demo.riv
 ./target/release/shoal screenshot demo --output demo.png
+./target/release/shoal screenshot demo --output fit-layout.png --width 200 --height 200 --fit layout
 ./target/release/shoal import demo.riv --project imported
 ./target/release/shoal sheet demo --output sheet.png
 ./target/release/shoal drive demo --script drive.txt --output frame.png
@@ -77,7 +93,7 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 ./target/release/shoal preview demo --set Color colorValue FF00AA00 --save
 ```
 
-`screenshot` renders through the same player host used for playback. It needs an OpenGL ES context through EGL. A clean `verify` does not prove the frame looks right. Look at the PNG.
+`screenshot` renders through the same player host used for playback. It needs an OpenGL ES context through EGL. `--fit layout` resizes the artboard to the host viewport. A clean `verify` does not prove the frame looks right. Look at the PNG.
 
 `--format=json` writes one object on stdout. Exit codes: 0 success, 1 compile or verify error, 2 usage error, 3 test failure.
 
@@ -87,11 +103,11 @@ New projects use `shoal.toml`. A project that still has the older manifest name 
 
 GitHub releases attach a Linux `shoal` binary with playback linked. [v0.3.0](https://github.com/whyremidi/shoal/releases/tag/v0.3.0) is the current tag. [v0.1.0-alpha.2](https://github.com/whyremidi/shoal/releases/tag/v0.1.0-alpha.2) stays available. The machine still needs EGL and OpenGL libraries to screenshot. Create, verify, export, and import stay local and offline.
 
-Data binding and audio are on `main` and are not in the v0.3.0 tag.
+Layout, data binding, and audio are on `main` and are not in the v0.3.0 tag.
 
 ## Not on current main
 
-Current `main` does not author layout containers, scrolling, `data-dump`, or `semantics`. Full focus traversal and semantics are also still later work. Export is deterministic and does not insert a splash or watermark.
+Current `main` does not add `data-dump` or `semantics`. Full focus traversal and semantics are still later work. Export is deterministic and does not insert a splash or watermark.
 
 ## Docs
 
