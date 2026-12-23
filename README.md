@@ -52,7 +52,7 @@ A scroll view clips its content and places a `ScrollConstraint` on the scrolling
 `screenshot --fit layout` resizes the artboard to the screenshot size. `--width 200 --height 200 --fit layout` writes a 200 by 200 PNG.
 
 ```bash
-shoal screenshot demo.riv --output fit-layout.png --width 200 --height 200 --fit layout
+shoal screenshot fixtures/phase4-release-layout-data --output fit-layout.png --width 200 --height 200 --fit layout
 shoal schema LayoutComponent --format=json
 shoal schema ScrollConstraint --format=json
 ```
