@@ -67,6 +67,8 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 using namespace rive;
@@ -536,6 +538,23 @@ static ViewModelInstance* resolve_path_instance(ViewModelInstance* instance, con
         }
         start = slash + 1;
     }
+}
+
+static bool apply_data_fire(ViewModelInstance* instance, const std::string& path)
+{
+    std::string leaf;
+    ViewModelInstance* target = resolve_path_instance(instance, path, leaf);
+    if (!target || leaf.empty())
+    {
+        return false;
+    }
+    ViewModelInstanceValue* value = target->propertyValue(leaf);
+    if (!value || !value->is<ViewModelInstanceTrigger>())
+    {
+        return false;
+    }
+    value->as<ViewModelInstanceTrigger>()->trigger();
+    return true;
 }
 
 static bool apply_data_set(ViewModelInstance* instance, const std::string& path, const std::string& raw)
@@ -1815,7 +1834,25 @@ int rive_stack_data_set(void* raw, const char* path, const char* value, char* er
 
 int rive_stack_data_fire(void* raw, const char* path, char* err, size_t err_len)
 {
-    return rive_stack_data_set(raw, path, "1", err, err_len);
+    auto* player = static_cast<Player*>(raw);
+    if (!player || !player->artboard || !path)
+    {
+        set_error(err, err_len, "data fire needs a path");
+        return 0;
+    }
+    bind_default_view_model(player);
+    if (!player->boundInstance || !apply_data_fire(player->boundInstance.get(), path))
+    {
+        set_error(err, err_len, std::string("could not fire trigger ") + path);
+        return 0;
+    }
+    if (player->machine)
+    {
+        player->machine->advanceAndApply(0.0f);
+    }
+    player->artboard->advance(0.0f);
+    player->holdPose = true;
+    return 1;
 }
 
 int rive_stack_semantics(void* raw, float time, char* err, size_t err_len)
@@ -1836,15 +1873,23 @@ int rive_stack_semantics(void* raw, float time, char* err, size_t err_len)
     player->machine->enableSemantics();
     player->machine->advanceAndApply(0.0f);
     SemanticManager* manager = player->machine->semanticManager();
+    SemanticsDiff diff;
+    if (manager)
+    {
+        diff = manager->drainDiff();
+    }
+    uint32_t root = manager ? manager->rootId() : 0;
+    if (root == 0)
+    {
+        root = diff.rootId;
+    }
     std::ostringstream out;
     out << "{\"artboard\":\"" << json_escape(player->artboard->name()) << "\",";
     out << "\"time\":" << time << ",";
-    uint32_t root = manager ? manager->rootId() : 0;
     out << "\"root\":" << root << ",\"nodes\":[";
     bool first = true;
     if (manager)
     {
-        SemanticsDiff diff = manager->drainDiff();
         std::vector<SemanticsDiffNode> nodes = diff.added;
         if (nodes.empty() && root != 0)
         {
@@ -1854,6 +1899,10 @@ int rive_stack_semantics(void* raw, float time, char* err, size_t err_len)
                 collect_semantic_node(manager, root_node, root, ordered);
                 for (SemanticNode* node : ordered)
                 {
+                    if (!manager->isInTree(node))
+                    {
+                        continue;
+                    }
                     SemanticsDiffNode entry;
                     entry.id = node->id();
                     entry.role = node->role();
@@ -1873,6 +1922,19 @@ int rive_stack_semantics(void* raw, float time, char* err, size_t err_len)
                 }
             }
         }
+        std::unordered_set<uint32_t> visible;
+        for (const auto& node : nodes)
+        {
+            visible.insert(node.id);
+        }
+        std::unordered_map<uint32_t, std::vector<uint32_t>> children;
+        for (const auto& node : nodes)
+        {
+            if (node.parentId >= 0 && visible.count(static_cast<uint32_t>(node.parentId)))
+            {
+                children[static_cast<uint32_t>(node.parentId)].push_back(node.id);
+            }
+        }
         for (const auto& node : nodes)
         {
             if (!first)
@@ -1888,21 +1950,14 @@ int rive_stack_semantics(void* raw, float time, char* err, size_t err_len)
                 << ",\"stateFlags\":" << node.stateFlags << ",\"minX\":" << node.minX << ",\"minY\":" << node.minY
                 << ",\"maxX\":" << node.maxX << ",\"maxY\":" << node.maxY << ",\"children\":[";
             bool child_first = true;
-            if (SemanticNode* live = manager->nodeById(node.id))
+            for (uint32_t child_id : children[node.id])
             {
-                for (const auto& child : live->children())
+                if (!child_first)
                 {
-                    if (!child)
-                    {
-                        continue;
-                    }
-                    if (!child_first)
-                    {
-                        out << ",";
-                    }
-                    child_first = false;
-                    out << child->id();
+                    out << ",";
                 }
+                child_first = false;
+                out << child_id;
             }
             out << "]}";
         }
@@ -1988,6 +2043,20 @@ int rive_stack_semantic_action(void* raw, int action, uint32_t id)
         return 0;
     }
     player->machine->enableSemantics();
+    player->machine->advanceAndApply(0.0f);
+    SemanticManager* manager = player->machine->semanticManager();
+    if (!manager)
+    {
+        g_error = "semantic tree is not available";
+        return 0;
+    }
+    manager->drainDiff();
+    SemanticNode* node = manager->nodeById(id);
+    if (!node || !manager->isInTree(node))
+    {
+        g_error = "semantic node is not in the tree";
+        return 0;
+    }
     SemanticActionType type = SemanticActionType::tap;
     if (action == 1)
     {
