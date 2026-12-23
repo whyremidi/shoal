@@ -94,6 +94,43 @@ extern "C" {
         err_len: usize,
     ) -> c_int;
     fn rive_stack_last_error() -> *const c_char;
+    fn rive_stack_bind_instance(
+        player: *mut RawPlayer,
+        instance: *const c_char,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> c_int;
+    fn rive_stack_data_dump(
+        player: *mut RawPlayer,
+        time: f32,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> c_int;
+    fn rive_stack_data_set(
+        player: *mut RawPlayer,
+        path: *const c_char,
+        value: *const c_char,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> c_int;
+    fn rive_stack_data_fire(
+        player: *mut RawPlayer,
+        path: *const c_char,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> c_int;
+    fn rive_stack_semantics(
+        player: *mut RawPlayer,
+        time: f32,
+        err: *mut c_char,
+        err_len: usize,
+    ) -> c_int;
+    fn rive_stack_json_len(player: *mut RawPlayer) -> usize;
+    fn rive_stack_json_copy(player: *mut RawPlayer, out: *mut c_char, out_len: usize) -> c_int;
+    fn rive_stack_touch(player: *mut RawPlayer, action: c_int, id: c_int, x: f32, y: f32) -> c_int;
+    fn rive_stack_semantic_action(player: *mut RawPlayer, action: c_int, id: u32) -> c_int;
+    fn rive_stack_semantic_focus(player: *mut RawPlayer, id: u32) -> c_int;
+    fn rive_stack_semantic_clear(player: *mut RawPlayer) -> c_int;
 }
 
 #[derive(Debug)]
@@ -432,6 +469,155 @@ impl NativePlayer {
         } else {
             Err(RuntimeError {
                 message: c_buf_to_string(&err),
+            })
+        }
+    }
+
+    fn json_payload(&mut self) -> Result<String, RuntimeError> {
+        let len = unsafe { rive_stack_json_len(self.raw) };
+        let mut buf = vec![0u8; len.saturating_add(1)];
+        let ok = unsafe {
+            rive_stack_json_copy(self.raw, buf.as_mut_ptr() as *mut c_char, buf.len())
+        };
+        if ok == 1 {
+            Ok(c_buf_to_string(&buf))
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("json payload unavailable"),
+            })
+        }
+    }
+
+    pub fn bind_instance(&mut self, instance: Option<&str>) -> Result<(), RuntimeError> {
+        let c_instance = std::ffi::CString::new(instance.unwrap_or("")).unwrap_or_default();
+        let mut err = vec![0u8; 512];
+        let ok = unsafe {
+            rive_stack_bind_instance(
+                self.raw,
+                c_instance.as_ptr(),
+                err.as_mut_ptr() as *mut c_char,
+                err.len(),
+            )
+        };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: c_buf_to_string(&err),
+            })
+        }
+    }
+
+    pub fn data_dump(&mut self, time: f32) -> Result<String, RuntimeError> {
+        let mut err = vec![0u8; 512];
+        let ok = unsafe {
+            rive_stack_data_dump(self.raw, time, err.as_mut_ptr() as *mut c_char, err.len())
+        };
+        if ok == 1 {
+            self.json_payload()
+        } else {
+            Err(RuntimeError {
+                message: c_buf_to_string(&err),
+            })
+        }
+    }
+
+    pub fn data_set(&mut self, path: &str, value: &str) -> Result<(), RuntimeError> {
+        let c_path = std::ffi::CString::new(path).unwrap_or_default();
+        let c_value = std::ffi::CString::new(value).unwrap_or_default();
+        let mut err = vec![0u8; 512];
+        let ok = unsafe {
+            rive_stack_data_set(
+                self.raw,
+                c_path.as_ptr(),
+                c_value.as_ptr(),
+                err.as_mut_ptr() as *mut c_char,
+                err.len(),
+            )
+        };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: c_buf_to_string(&err),
+            })
+        }
+    }
+
+    pub fn data_fire(&mut self, path: &str) -> Result<(), RuntimeError> {
+        let c_path = std::ffi::CString::new(path).unwrap_or_default();
+        let mut err = vec![0u8; 512];
+        let ok = unsafe {
+            rive_stack_data_fire(
+                self.raw,
+                c_path.as_ptr(),
+                err.as_mut_ptr() as *mut c_char,
+                err.len(),
+            )
+        };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: c_buf_to_string(&err),
+            })
+        }
+    }
+
+    pub fn semantics(&mut self, time: f32) -> Result<String, RuntimeError> {
+        let mut err = vec![0u8; 512];
+        let ok = unsafe {
+            rive_stack_semantics(self.raw, time, err.as_mut_ptr() as *mut c_char, err.len())
+        };
+        if ok == 1 {
+            self.json_payload()
+        } else {
+            Err(RuntimeError {
+                message: c_buf_to_string(&err),
+            })
+        }
+    }
+
+    pub fn touch(&mut self, action: i32, id: i32, x: f32, y: f32) -> Result<bool, RuntimeError> {
+        let ok = unsafe { rive_stack_touch(self.raw, action, id, x, y) };
+        if ok == 0 {
+            Err(RuntimeError {
+                message: last_error_or("touch failed"),
+            })
+        } else {
+            Ok(ok == 2)
+        }
+    }
+
+    pub fn semantic_action(&mut self, action: i32, id: u32) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_semantic_action(self.raw, action, id) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("semantic action failed"),
+            })
+        }
+    }
+
+    pub fn semantic_focus(&mut self, id: u32) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_semantic_focus(self.raw, id) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("semantic focus failed"),
+            })
+        }
+    }
+
+    pub fn semantic_clear(&mut self) -> Result<(), RuntimeError> {
+        let ok = unsafe { rive_stack_semantic_clear(self.raw) };
+        if ok == 1 {
+            Ok(())
+        } else {
+            Err(RuntimeError {
+                message: last_error_or("semantic clear failed"),
             })
         }
     }
