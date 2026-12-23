@@ -1,6 +1,6 @@
 # Examples
 
-Each picture was written by `shoal`.
+Each picture was written by `shoal`. Twenty-four visual examples live in `examples/`. Data-binding fixtures live in `fixtures/data-number-bind` and `fixtures/data-converters`.
 
 ## 01-blue-square
 
