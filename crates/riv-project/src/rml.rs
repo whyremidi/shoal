@@ -255,6 +255,14 @@ const KNOWN_TYPES: &[&str] = &[
     "TransitionValueTriggerComparator",
     "TransitionValueAssetComparator",
     "TransitionValueArtboardComparator",
+    "SemanticData",
+    "ListenerInputTypeSemantic",
+    "SemanticInput",
+    "FocusActionTarget",
+    "FocusActionTraversal",
+    "FocusActionClear",
+    "TransitionFocusCondition",
+    "TransitionPropertyComponentComparator",
 ];
 
 pub fn authored_type(name: &str) -> bool {
@@ -495,7 +503,41 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("Joystick", "x" | "y" | "width" | "height" | "originX" | "originY" | "xAnimation" | "yAnimation" | "handleSource")
             | ("NestedLinearAnimation", "animation" | "artboard" | "mix")
             | ("NestedStateMachine", "animation" | "artboard")
-            | ("FocusData", "canFocus")
+            | ("FocusData", "canFocus" | "canTouch" | "canTraverse" | "edgeBehavior")
+            | (
+                "SemanticData",
+                "role"
+                    | "label"
+                    | "value"
+                    | "hint"
+                    | "headingLevel"
+                    | "target"
+                    | "expandable"
+                    | "selectable"
+                    | "checkable"
+                    | "toggleable"
+                    | "requirable"
+                    | "enablable"
+                    | "focusable"
+                    | "expanded"
+                    | "selected"
+                    | "checked"
+                    | "toggled"
+                    | "required"
+                    | "disabled"
+                    | "focused"
+                    | "hidden"
+                    | "liveRegion"
+                    | "readOnly"
+                    | "modal"
+                    | "obscured"
+                    | "multiline"
+            )
+            | ("FocusActionTarget", "target")
+            | ("FocusActionTraversal", "traversalKind")
+            | ("SemanticInput", "actionType")
+            | ("TransitionFocusCondition", "opValue" | "op")
+            | ("TransitionPropertyComponentComparator", "object" | "objectId")
             | (
                 "LayoutComponent",
                 "style" | "clip" | "width" | "height" | "fractionalWidth" | "fractionalHeight" | "x" | "y"

@@ -577,3 +577,72 @@ fn referenced_blob_writes_the_source_file_name_when_the_display_name_differs() {
     assert_eq!(blob_name, Some("mark.bin"));
     assert!(!compiled.file.objects.iter().any(|object| object.type_key == 106));
 }
+
+fn semantic_parent(compiled: &riv_project::CompiledProject, name: &str) -> u64 {
+    compiled
+        .file
+        .objects
+        .iter()
+        .find(|object| {
+            object.type_key == 668
+                && object
+                    .property(4)
+                    .and_then(|property| property.value.as_str())
+                    == Some(name)
+        })
+        .and_then(|object| {
+            object
+                .property(5)
+                .and_then(|property| property.value.as_uint())
+        })
+        .unwrap_or_else(|| panic!("no SemanticData parent for {name}"))
+}
+
+#[test]
+fn semantic_data_target_parents_to_the_named_object() {
+    let dir = temp_project();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="200">
+    <Node name="Play" x="100" y="100">
+      <SemanticData name="PlaySemantics" role="button" label="Play"/>
+    </Node>
+    <SemanticData name="PlayTarget" role="button" label="Play" target="Play"/>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(
+        compiled.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        compiled.diagnostics
+    );
+    let nested_parent = semantic_parent(&compiled, "PlaySemantics");
+    let targeted_parent = semantic_parent(&compiled, "PlayTarget");
+    assert_eq!(targeted_parent, nested_parent);
+    assert_ne!(targeted_parent, 0);
+}
+
+#[test]
+fn semantic_data_missing_target_is_an_error() {
+    let dir = temp_project();
+    fs::write(
+        dir.join("scene/main.rml"),
+        r#"<Rive version="1" kind="fragment">
+  <Artboard name="Main" width="400" height="200">
+    <SemanticData name="Orphan" role="button" label="Play" target="Missing"/>
+  </Artboard>
+</Rive>
+"#,
+    )
+    .unwrap();
+    let compiled = compile_project(&dir);
+    assert!(
+        compiled.diagnostics.iter().any(|d| d.is_error() && d.message.contains("Missing")),
+        "{:?}",
+        compiled.diagnostics
+    );
+}

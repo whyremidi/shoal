@@ -512,6 +512,7 @@ pub(crate) fn compile_child(
                 FieldKind::Float,
                 PropertyValue::Float(parse_f32(node, "y", 0.0, ctx.diagnostics)),
             );
+            apply_transform(&mut shape, node, ctx);
             remember(&mut shape, node, index, ctx);
             file.objects.push(shape);
             crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
@@ -1492,7 +1493,9 @@ fn emit_container(
     remember(&mut object, node, index, ctx);
     file.objects.push(object);
     crate::data::compile_bind_children(node, node.name.as_str(), file, ctx);
-    for child in &node.children {
+    // Earlier file objects paint on top. Emitting later RML siblings first
+    // keeps a mark authored after its fill visible.
+    for child in node.children.iter().rev() {
         if crate::data::is_bind_node(child) {
             continue;
         }

@@ -1,0 +1,26 @@
+<Rive version="1" kind="fragment">
+  <ViewModel name="Motion">
+    <ViewModelPropertyBoolean name="prefersReducedMotion"/>
+    <ViewModelInstance name="Default">
+      <ViewModelInstanceBoolean name="prefersReducedMotion" propertyValue="true"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <Artboard name="Main" width="400" height="200" viewModel="Motion">
+    <Node name="Play" x="80" y="100">
+      <FocusData name="PlayFocus" canFocus="true" canTouch="true" canTraverse="true" edgeBehavior="closedLoop"/>
+      <SemanticData name="PlaySemantics" role="button" label="Play" focusable="true"/>
+      <Shape name="Dot" x="0" y="0">
+        <Rectangle width="40" height="40"/>
+        <Fill><SolidColor colorValue="FF3366FF"/></Fill>
+      </Shape>
+    </Node>
+    <LinearAnimation name="slide" fps="60" duration="60" loop="oneshot">
+      <KeyedObject object="Play">
+        <KeyedProperty property="x">
+          <KeyFrameDouble frame="0" value="80"/>
+          <KeyFrameDouble frame="60" value="320"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

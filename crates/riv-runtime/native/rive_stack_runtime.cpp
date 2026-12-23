@@ -6,6 +6,7 @@
 #include "rive/input/focus_manager.hpp"
 #include "rive/input/focusable.hpp"
 #include "rive/input/gamepad_snapshot.hpp"
+#include "rive/input/scene_keys.hpp"
 #include "rive/assets/file_asset.hpp"
 #include "rive/component.hpp"
 #include "rive/file.hpp"
@@ -102,6 +103,9 @@ struct Player
     std::string boundViewModel;
     std::string boundInstanceName;
     std::string json;
+    SceneKeys keys;
+    bool holdClearRelease = false;
+    int clearKey = 0;
 };
 
 static void attach_audio(Player* player, uint32_t sample_rate)
@@ -1319,6 +1323,16 @@ int rive_stack_hit_name(const void* raw, char* out, size_t out_len)
     return 1;
 }
 
+static bool primary_focused(Player* player)
+{
+    if (!player->machine)
+    {
+        return false;
+    }
+    FocusManager* manager = player->machine->focusManager();
+    return manager && manager->primaryFocus() != nullptr;
+}
+
 static void focus_if_needed(Player* player)
 {
     if (!player->machine)
@@ -1349,15 +1363,39 @@ int rive_stack_key(void* raw, int key, int modifiers, int pressed)
     {
         return 0;
     }
-    focus_if_needed(player);
-    player->machine->keyInput(
-        parse_key(key),
+    rive::Key parsed = parse_key(key);
+    bool down = pressed != 0;
+    // Phase 3 focuses the first focusable node when nothing is focused. Tab
+    // moves focus itself. The release of the key that cleared focus stays
+    // clear so FocusActionClear is not undone before the next input line.
+    bool releaseHoldsClear = !down && player->holdClearRelease && player->clearKey == key;
+    if (parsed != rive::Key::tab && !releaseHoldsClear)
+    {
+        focus_if_needed(player);
+    }
+    if (down)
+    {
+        player->holdClearRelease = false;
+    }
+    bool focusedBefore = primary_focused(player);
+    player->keys.key(
+        *player->machine,
+        parsed,
         static_cast<rive::KeyModifiers>(static_cast<uint8_t>(modifiers)),
-        pressed != 0,
+        down,
         false);
     harvest_events(player);
     player->machine->advanceAndApply(0.0f);
     harvest_events(player);
+    if (down && focusedBefore && !primary_focused(player))
+    {
+        player->holdClearRelease = true;
+        player->clearKey = key;
+    }
+    if (!down && player->holdClearRelease && player->clearKey == key)
+    {
+        player->holdClearRelease = false;
+    }
     player->holdPose = true;
     return 1;
 }
@@ -1408,6 +1446,7 @@ int rive_stack_gamepad_disconnect(void* raw, int device)
     {
         return 0;
     }
+    focus_if_needed(player);
     bool needsAdvance = false;
     GamepadInputResult result = player->machine->gamepadDisconnected(device, &needsAdvance);
     player->machine->advanceAndApply(0.0f);

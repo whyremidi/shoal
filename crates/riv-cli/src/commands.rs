@@ -223,6 +223,7 @@ pub fn screenshot(
     height: Option<u32>,
     seed: u32,
     fit: Option<&str>,
+    animation: Option<&str>,
     json_out: bool,
 ) -> u8 {
     let fit_code = match fit {
@@ -259,7 +260,12 @@ pub fn screenshot(
     if let Err(err) = riv_player::validate_screenshot_size(width, height) {
         return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
     }
-    match player.screenshot_with_fit(time, width, height, seed, fit_code) {
+    let frame = if let Some(name) = animation {
+        player.screenshot_animation(Some(name), time, width, height, seed)
+    } else {
+        player.screenshot_with_fit(time, width, height, seed, fit_code)
+    };
+    match frame {
         Ok(frame) => {
             if let Err(err) = write_png(output, &frame) {
                 return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);

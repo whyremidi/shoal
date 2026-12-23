@@ -214,6 +214,24 @@ impl Player {
         self.screenshot_with_fit(time, width, height, seed, 1)
     }
 
+    pub fn screenshot_animation(
+        &mut self,
+        animation: Option<&str>,
+        time: f32,
+        width: u32,
+        height: u32,
+        seed: u32,
+    ) -> Result<Frame, RuntimeError> {
+        validate_screenshot_size(width, height).map_err(|message| RuntimeError { message })?;
+        self.native.apply_animation(animation, time)?;
+        let rgba = self.native.draw_rgba(width, height, seed, time)?;
+        Ok(Frame {
+            width,
+            height,
+            rgba,
+        })
+    }
+
     pub fn screenshot_with_fit(
         &mut self,
         time: f32,
