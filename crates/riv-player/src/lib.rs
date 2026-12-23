@@ -1,6 +1,13 @@
 use riv_format::{read_riv, splash_findings, RivFile, TYPE_SCRIPT_ASSET, TYPE_SHADER_ASSET};
 use riv_runtime::{runtime_available, NativePlayer, RuntimeError};
 
+pub use riv_runtime::AudioCapture;
+
+#[derive(Clone, Debug, Default)]
+pub struct ReportedEvent {
+    pub name: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct SignatureDiagnostic {
     pub code: String,
@@ -80,6 +87,25 @@ impl Player {
 
     pub fn advance_scene(&mut self, seconds: f32) -> Result<(), RuntimeError> {
         self.native.advance_scene(seconds)
+    }
+
+    pub fn events(&mut self) -> Vec<ReportedEvent> {
+        self.native
+            .events()
+            .into_iter()
+            .map(|name| ReportedEvent { name })
+            .collect()
+    }
+
+    pub fn render_audio(
+        &mut self,
+        animation: Option<&str>,
+        time: f32,
+        duration: Option<f32>,
+        sample_rate: u32,
+    ) -> Result<AudioCapture, RuntimeError> {
+        self.native
+            .render_audio(animation, time, duration, sample_rate)
     }
 
     pub fn key(&mut self, key: i32, modifiers: i32, pressed: bool) -> Result<(), RuntimeError> {

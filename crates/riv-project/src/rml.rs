@@ -124,6 +124,17 @@ const KNOWN_TYPES: &[&str] = &[
     "NestedLinearAnimation",
     "NestedStateMachine",
     "Event",
+    "OpenUrlEvent",
+    "AudioEvent",
+    "AudioAsset",
+    "BlobAsset",
+    "KeyFrameCallback",
+    "CustomPropertyNumber",
+    "CustomPropertyString",
+    "CustomPropertyBoolean",
+    "CustomPropertyColor",
+    "CustomPropertyTrigger",
+    "CustomPropertyEnum",
     "FocusData",
     "ViewModel",
     "ViewModelInstance",
@@ -416,6 +427,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("DrawRules", "target")
             | ("DrawTarget", "target" | "placement")
             | ("KeyFrameId", "frame" | "value")
+            | ("KeyFrameCallback", "frame")
             | ("NestedArtboard", "artboard" | "width" | "height" | "isStateful")
             | ("Image", "asset" | "originX" | "originY" | "embed")
             | ("NSlicer", "asset")
@@ -462,6 +474,10 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("NestedLinearAnimation", "animation" | "artboard" | "mix")
             | ("NestedStateMachine", "animation" | "artboard")
             | ("FocusData", "canFocus")
+            | ("AudioAsset", "asset" | "volume" | "embed")
+            | ("BlobAsset", "asset" | "embed")
+            | ("AudioEvent", "asset")
+            | ("OpenUrlEvent", "url" | "target")
             | ("ViewModel", "viewModelType")
             | ("ViewModelInstance" | "ViewModelPropertyViewModel" | "ViewModelInstanceListItem" | "DataConverterNumberToList", "viewModel")
             | ("ViewModelInstanceListItem", "viewModelInstance")
@@ -499,6 +515,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
                     | "CustomPropertyString"
                     | "CustomPropertyBoolean"
                     | "CustomPropertyColor"
+                    | "CustomPropertyTrigger"
                     | "CustomPropertyEnum"
                     | "StringTemplateArgument"
                     | "StringTemplateArgumentString"

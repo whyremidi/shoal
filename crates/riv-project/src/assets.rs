@@ -13,6 +13,8 @@ pub struct LoadedAsset {
 pub enum AssetKind {
     Image,
     Font,
+    Audio,
+    Blob,
 }
 
 pub fn asset_kind(name: &str) -> Option<AssetKind> {
