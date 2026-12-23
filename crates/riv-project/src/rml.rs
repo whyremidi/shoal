@@ -136,6 +136,27 @@ const KNOWN_TYPES: &[&str] = &[
     "CustomPropertyTrigger",
     "CustomPropertyEnum",
     "FocusData",
+    "LayoutComponent",
+    "LayoutComponentStyle",
+    "LayoutSizingStyle",
+    "LayoutNodeStyle",
+    "LayoutParticipant",
+    "NestedArtboardLayout",
+    "NestedArtboardLeaf",
+    "ArtboardComponentList",
+    "ArtboardComponentListOverride",
+    "ArtboardListMapRule",
+    "ForegroundLayoutDrawable",
+    "ListPath",
+    "ScrollConstraint",
+    "ScrollBarConstraint",
+    "ScrollPhysics",
+    "ClampedScrollPhysics",
+    "ElasticScrollPhysics",
+    "DraggableConstraint",
+    "GridTrack",
+    "GridItemPlacement",
+    "KeyFrameUint",
     "ViewModel",
     "ViewModelInstance",
     "ViewModelPropertyNumber",
@@ -398,7 +419,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
     matches!(
         (ty, key),
         ("Rive", "version" | "kind")
-            | ("Artboard", "width" | "height" | "originX" | "originY" | "defaultStateMachine" | "viewModel")
+            | ("Artboard", "width" | "height" | "originX" | "originY" | "defaultStateMachine" | "style" | "clip" | "fractionalWidth" | "fractionalHeight" | "viewModel")
             | (
                 "Shape" | "Node" | "Group" | "Solo" | "Image" | "Text" | "NestedArtboard" | "TextInput",
                 "x" | "y" | "rotation" | "scaleX" | "scaleY" | "opacity"
@@ -446,6 +467,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("KeyedObject", "object")
             | ("KeyedProperty", "property")
             | ("KeyFrameDouble", "frame" | "value" | "interpolation" | "interpolator")
+            | ("KeyFrameUint", "frame" | "value" | "interpolation" | "interpolator")
             | ("CubicInterpolator" | "CubicValueInterpolator", "x1" | "y1" | "x2" | "y2")
             | ("ElasticInterpolator", "easing" | "amplitude" | "period")
             | ("StateMachineNumber" | "StateMachineBool", "value")
@@ -474,6 +496,150 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("NestedLinearAnimation", "animation" | "artboard" | "mix")
             | ("NestedStateMachine", "animation" | "artboard")
             | ("FocusData", "canFocus")
+            | (
+                "LayoutComponent",
+                "style" | "clip" | "width" | "height" | "fractionalWidth" | "fractionalHeight" | "x" | "y"
+            )
+            | (
+                "LayoutComponentStyle",
+                "layoutType"
+                    | "flexDirection"
+                    | "flexWrap"
+                    | "direction"
+                    | "layoutAlignment"
+                    | "padding"
+                    | "paddingUnits"
+                    | "paddingLeft"
+                    | "paddingRight"
+                    | "paddingTop"
+                    | "paddingBottom"
+                    | "paddingLeftUnits"
+                    | "paddingRightUnits"
+                    | "paddingTopUnits"
+                    | "paddingBottomUnits"
+                    | "marginLeft"
+                    | "marginRight"
+                    | "marginTop"
+                    | "marginBottom"
+                    | "marginLeftUnits"
+                    | "marginRightUnits"
+                    | "marginTopUnits"
+                    | "marginBottomUnits"
+                    | "gap"
+                    | "gapUnits"
+                    | "gapHorizontal"
+                    | "gapVertical"
+                    | "gapHorizontalUnits"
+                    | "gapVerticalUnits"
+                    | "borderLeft"
+                    | "borderRight"
+                    | "borderTop"
+                    | "borderBottom"
+                    | "borderLeftUnits"
+                    | "borderRightUnits"
+                    | "borderTopUnits"
+                    | "borderBottomUnits"
+                    | "positionType"
+                    | "positionLeft"
+                    | "positionRight"
+                    | "positionTop"
+                    | "positionBottom"
+                    | "positionLeftUnits"
+                    | "positionRightUnits"
+                    | "positionTopUnits"
+                    | "positionBottomUnits"
+                    | "cornerRadius"
+                    | "cornerRadiusTL"
+                    | "cornerRadiusTR"
+                    | "cornerRadiusBL"
+                    | "cornerRadiusBR"
+                    | "animationStyle"
+                    | "interpolation"
+                    | "interpolationTime"
+                    | "interpolator"
+                    | "layoutWidthScaleType"
+                    | "layoutHeightScaleType"
+                    | "widthUnits"
+                    | "heightUnits"
+                    | "minWidth"
+                    | "maxWidth"
+                    | "minHeight"
+                    | "maxHeight"
+                    | "minWidthUnits"
+                    | "maxWidthUnits"
+                    | "minHeightUnits"
+                    | "maxHeightUnits"
+                    | "hugUnbounded"
+            )
+            | (
+                "LayoutSizingStyle" | "LayoutNodeStyle" | "LayoutParticipant",
+                "layoutWidthScaleType"
+                    | "layoutHeightScaleType"
+                    | "widthUnits"
+                    | "heightUnits"
+                    | "minWidth"
+                    | "maxWidth"
+                    | "minHeight"
+                    | "maxHeight"
+                    | "minWidthUnits"
+                    | "maxWidthUnits"
+                    | "minHeightUnits"
+                    | "maxHeightUnits"
+                    | "hugUnbounded"
+                    | "width"
+                    | "height"
+                    | "fractionalWidth"
+                    | "fractionalHeight"
+            )
+            | (
+                "NestedArtboardLayout" | "NestedArtboardLeaf",
+                "artboard"
+                    | "x"
+                    | "y"
+                    | "width"
+                    | "height"
+                    | "isStateful"
+                    | "instanceWidth"
+                    | "instanceHeight"
+                    | "instanceWidthScaleType"
+                    | "instanceHeightScaleType"
+                    | "fit"
+                    | "fitToLayoutParent"
+                    | "alignmentX"
+                    | "alignmentY"
+            )
+            | ("ArtboardComponentList" | "ListPath", "listSource" | "x" | "y")
+            | (
+                "ArtboardComponentListOverride",
+                "artboard"
+                    | "viewModel"
+                    | "instanceWidth"
+                    | "instanceHeight"
+                    | "instanceWidthUnits"
+                    | "instanceHeightUnits"
+                    | "instanceWidthScaleType"
+                    | "instanceHeightScaleType"
+            )
+            | ("ArtboardListMapRule", "artboard" | "viewModel")
+            | ("ForegroundLayoutDrawable", "x" | "y")
+            | (
+                "ScrollConstraint",
+                "scrollOffsetX"
+                    | "scrollOffsetY"
+                    | "scrollPercentX"
+                    | "scrollPercentY"
+                    | "snap"
+                    | "physics"
+                    | "physicsType"
+                    | "virtualize"
+                    | "infinite"
+                    | "interactive"
+            )
+            | ("ScrollBarConstraint", "scrollConstraint" | "autoSize")
+            | ("ElasticScrollPhysics", "friction" | "speedMultiplier" | "elasticFactor")
+            | ("DraggableConstraint", "direction")
+            | ("GridTrack", "collection" | "trackValue" | "trackMaxValue" | "trackType" | "trackMaxType")
+            | ("GridItemPlacement", "gridColumn" | "gridRow" | "gridColumnSpan" | "gridRowSpan")
             | ("AudioAsset", "asset" | "volume" | "embed")
             | ("BlobAsset", "asset" | "embed")
             | ("AudioEvent", "asset")

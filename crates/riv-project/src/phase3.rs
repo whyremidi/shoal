@@ -107,7 +107,17 @@ pub fn compile_animation(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
                 continue;
             }
             let mut keyed_property = RivObject::new(TYPE_KEYED_PROPERTY);
-            let key = property_key(property.attrs.get("property").map(String::as_str).unwrap_or("x"));
+            let property_name = property.attrs.get("property").map(String::as_str).unwrap_or("x");
+            let Some(key) = property_key(property_name) else {
+                ctx.diagnostics.push(Diagnostic::error(
+                    "rml.property",
+                    property.file.clone(),
+                    property.line,
+                    property.column,
+                    format!("unknown property {property_name}"),
+                ));
+                continue;
+            };
             keyed_property.set(53, FieldKind::Uint, PropertyValue::Uint(key as u64));
             file.objects.push(keyed_property);
             for frame in &property.children {
@@ -130,6 +140,17 @@ pub fn compile_animation(node: &RmlNode, file: &mut RivFile, ctx: &mut Ctx) {
                             node: frame.clone(),
                         });
                     }
+                    continue;
+                }
+                if frame.name == "KeyFrameUint" {
+                    let mut keyframe = RivObject::new(450);
+                    keyframe.set(67, FieldKind::Uint, PropertyValue::Uint(parse_f32(frame, "frame", 0.0, ctx.diagnostics) as u64));
+                    let interpolation = frame.attrs.get("interpolation").map(String::as_str).unwrap_or("linear");
+                    let hold = interpolation == "hold";
+                    keyframe.set(68, FieldKind::Uint, PropertyValue::Uint(if hold { 0 } else { 1 }));
+                    keyframe.set(69, FieldKind::Uint, PropertyValue::Uint(u32::MAX as u64));
+                    keyframe.set(631, FieldKind::Uint, PropertyValue::Uint(parse_f32(frame, "value", 0.0, ctx.diagnostics) as u64));
+                    file.objects.push(keyframe);
                     continue;
                 }
                 if frame.name != "KeyFrameDouble" {

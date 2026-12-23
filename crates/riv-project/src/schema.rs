@@ -59,6 +59,10 @@ fn phase1_types() -> Vec<SchemaType> {
             prop("height", 8, "float", true, true),
             prop("originX", 11, "float", true, true),
             prop("originY", 12, "float", true, true),
+            prop("style", 494, "id", false, false),
+            prop("clip", 196, "bool", true, true),
+            prop("fractionalWidth", 706, "float", true, true),
+            prop("fractionalHeight", 707, "float", true, true),
             prop("viewModel", 583, "id", false, false),
         ]),
         ty("Shape", 3, vec![
@@ -82,6 +86,7 @@ fn phase1_types() -> Vec<SchemaType> {
     ];
     types.extend(phase2_types());
     types.extend(phase3_types());
+    types.extend(phase4_layout_types());
     types.extend(phase4_audio_types());
     types.extend(phase4_data_types());
     types
@@ -367,6 +372,72 @@ fn phase4_audio_types() -> Vec<SchemaType> {
             prop("name", 4, "string", false, false),
             prop("asset", 408, "id", false, false),
         ]),
+    ]
+}
+
+fn phase4_layout_types() -> Vec<SchemaType> {
+    vec![
+        ty("LayoutComponent", 409, vec![
+            prop("clip", 196, "bool", true, true),
+            prop("width", 7, "float", true, true),
+            prop("height", 8, "float", true, true),
+            prop("style", 494, "id", false, false),
+            prop("fractionalWidth", 706, "float", true, true),
+            prop("fractionalHeight", 707, "float", true, true),
+        ]),
+        ty("LayoutComponentStyle", 420, vec![
+            prop("layoutType", 1059, "uint", true, true),
+            prop("flexDirection", 598, "uint", true, true),
+            prop("direction", 599, "uint", true, true),
+            prop("flexWrap", 604, "uint", true, true),
+            prop("layoutAlignment", 632, "uint", true, true),
+            prop("paddingLeft", 512, "float", true, true),
+            prop("gapHorizontal", 498, "float", true, true),
+            prop("gapVertical", 499, "float", true, true),
+            prop("positionType", 597, "uint", true, true),
+            prop("interpolator", 591, "id", false, false),
+            prop("layoutWidthScaleType", 655, "uint", true, true),
+            prop("layoutHeightScaleType", 656, "uint", true, true),
+        ]),
+        ty("LayoutSizingStyle", 1056, vec![
+            prop("layoutWidthScaleType", 655, "uint", true, true),
+            prop("layoutHeightScaleType", 656, "uint", true, true),
+        ]),
+        ty("LayoutNodeStyle", 1057, vec![
+            prop("width", 1066, "float", true, true),
+            prop("height", 1067, "float", true, true),
+        ]),
+        ty("LayoutParticipant", 1066, vec![
+            prop("layoutWidthScaleType", 655, "uint", true, true),
+            prop("layoutHeightScaleType", 656, "uint", true, true),
+        ]),
+        ty("NestedArtboardLayout", 452, vec![
+            prop("artboard", 197, "id", false, false),
+            prop("instanceWidth", 663, "float", true, true),
+            prop("instanceHeight", 664, "float", true, true),
+            prop("isStateful", 1014, "bool", false, false),
+        ]),
+        ty("NestedArtboardLeaf", 451, vec![
+            prop("artboard", 197, "id", false, false),
+            prop("fit", 538, "uint", true, false),
+            prop("fitToLayoutParent", 1098, "bool", true, false),
+            prop("isStateful", 1014, "bool", false, false),
+        ]),
+        ty("ScrollConstraint", 521, vec![
+            prop("scrollOffsetX", 759, "float", true, true),
+            prop("scrollOffsetY", 760, "float", true, true),
+            prop("interactive", 891, "bool", false, false),
+        ]),
+        ty("ScrollBarConstraint", 522, vec![prop("scrollConstraint", 725, "id", false, false)]),
+        ty("ScrollPhysics", 523, vec![]),
+        ty("ClampedScrollPhysics", 524, vec![]),
+        ty("ElasticScrollPhysics", 525, vec![]),
+        ty("DraggableConstraint", 520, vec![prop("direction", 722, "uint", false, false)]),
+        ty("ForegroundLayoutDrawable", 513, vec![]),
+        ty("ArtboardComponentList", 559, vec![]),
+        ty("ArtboardComponentListOverride", 606, vec![]),
+        ty("ArtboardListMapRule", 648, vec![]),
+        ty("ListPath", 619, vec![]),
     ]
 }
 

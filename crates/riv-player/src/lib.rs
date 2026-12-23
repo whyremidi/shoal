@@ -171,15 +171,40 @@ impl Player {
         height: u32,
         seed: u32,
     ) -> Result<Frame, RuntimeError> {
+        self.screenshot_with_fit(time, width, height, seed, 1)
+    }
+
+    pub fn screenshot_with_fit(
+        &mut self,
+        time: f32,
+        width: u32,
+        height: u32,
+        seed: u32,
+        fit: u32,
+    ) -> Result<Frame, RuntimeError> {
         validate_screenshot_size(width, height).map_err(|message| RuntimeError { message })?;
         self.native.seek(time)?;
-        let rgba = self.native.draw_rgba(width, height, seed, time)?;
+        let rgba = self.native.draw_rgba_fit(width, height, seed, time, fit)?;
         Ok(Frame {
             width,
             height,
             rgba,
         })
     }
+}
+
+pub fn fit_code(name: &str) -> Option<u32> {
+    Some(match name {
+        "fill" => 0,
+        "contain" => 1,
+        "cover" => 2,
+        "fitWidth" => 3,
+        "fitHeight" => 4,
+        "none" => 5,
+        "scaleDown" => 6,
+        "layout" => 7,
+        _ => return None,
+    })
 }
 
 pub fn validate_screenshot_size(width: u32, height: u32) -> Result<(), String> {

@@ -4,6 +4,7 @@ mod compile;
 mod data;
 mod diagnostic;
 mod import;
+mod layout;
 mod manifest;
 mod phase3;
 mod rml;

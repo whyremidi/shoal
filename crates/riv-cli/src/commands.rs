@@ -222,8 +222,26 @@ pub fn screenshot(
     width: Option<u32>,
     height: Option<u32>,
     seed: u32,
+    fit: Option<&str>,
     json_out: bool,
 ) -> u8 {
+    let fit_code = match fit {
+        None => 1,
+        Some(name) => match riv_player::fit_code(name) {
+            Some(code) => code,
+            None => {
+                return emit(
+                    json_out,
+                    false,
+                    "screenshot",
+                    vec![],
+                    json!({}),
+                    &format!("unknown fit {name}"),
+                    2,
+                );
+            }
+        },
+    };
     if let (Some(width), Some(height)) = (width, height) {
         if let Err(err) = riv_player::validate_screenshot_size(width, height) {
             return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
@@ -241,7 +259,7 @@ pub fn screenshot(
     if let Err(err) = riv_player::validate_screenshot_size(width, height) {
         return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
     }
-    match player.screenshot(time, width, height, seed) {
+    match player.screenshot_with_fit(time, width, height, seed, fit_code) {
         Ok(frame) => {
             if let Err(err) = write_png(output, &frame) {
                 return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);

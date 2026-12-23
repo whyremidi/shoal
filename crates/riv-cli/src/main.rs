@@ -50,6 +50,8 @@ enum Commands {
         height: Option<u32>,
         #[arg(long, default_value_t = 1)]
         seed: u32,
+        #[arg(long)]
+        fit: Option<String>,
     },
     Import {
         riv: PathBuf,
@@ -136,7 +138,8 @@ fn main() -> ExitCode {
             width,
             height,
             seed,
-        } => commands::screenshot(&path, &output, time, width, height, seed, json),
+            fit,
+        } => commands::screenshot(&path, &output, time, width, height, seed, fit.as_deref(), json),
         Commands::Import { riv, project } => commands::import(&riv, &project, json),
         Commands::Sheet {
             path,
