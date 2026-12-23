@@ -1,6 +1,6 @@
 # Examples
 
-Each picture was written by `shoal`.
+Each picture was written by `shoal`. Twenty-four visual examples live in `examples/`. Data-binding fixtures live in `fixtures/data-number-bind` and `fixtures/data-converters`. Layout and a number bind live in `fixtures/phase4-release-layout-data`. Accessibility and focus live in `fixtures/semantics-focus`. Timeline audio lives in `fixtures/cli-audio`.
 
 ## 01-blue-square
 

@@ -1,9 +1,10 @@
 # Shoal
 
-> Unofficial tools that author, export, and play `.riv` files. Not official Rive.
+> Open-source animation toolkit. Edit a text project, check it from the CLI, export a playable file, and capture frames.
 
 ## Start
 
+- [README](README.md): current `main`, including layout, data binding, audio, accessibility, and the CLI
 - [Spec](docs/spec.md): scope, CLI contract, and phases
 - [Phase 2 interfaces](docs/interfaces/phase-2.md): RML, sheet, drive, preview
 - [Phase 3 interfaces](docs/interfaces/phase-3.md): timelines, state machines, listeners, rigs, keyboard, and gamepad

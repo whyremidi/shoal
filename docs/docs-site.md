@@ -30,7 +30,7 @@ A page that only looks right in a browser is not enough. A clean `verify` does n
 
 ## Publishing
 
-The generator is `scripts/build-docs-site.py`. It writes `site/` from the markdown in `docs/` and `examples/`.
+The generator is `scripts/build-docs-site.py`. It writes `site/` from the markdown in `docs/` and `examples/`. Each HTML page uses the shared stylesheet and script in `docs/site/`. The markdown twin of every page stays available for agents. The homepage plays contact sheets the CLI already wrote.
 
 `.github/workflows/pages.yml` builds that folder and deploys it to GitHub Pages when a Pages site exists. If the site is missing, the workflow tries to enable GitHub Actions publishing. The default workflow token usually cannot create the site, so an administrator enables Pages at `https://github.com/whyremidi/shoal/settings/pages` with source GitHub Actions.
 
