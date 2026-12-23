@@ -76,7 +76,7 @@ pointer up <x> <y>
 
 JSON `result`: `path`, `width`, `height`, `hit`, `hitName`, `time`.
 
-Pointer events go to the default state machine when the file has one. `hit` is true when that pointer hits a drawable, even if the runtime added an empty state machine with no listeners. `hitName` is the drawable name. Time advance applies the named or first linear animation when one exists, and also advances the state machine. Keyboard, gamepad, touch, semantic actions, and data set stay in later phases. The player captures the manifest default artboard, not merely the first artboard in the file.
+Pointer events go to the default state machine when the file has one. `hit` is true when that pointer hits a drawable, even if the runtime added an empty state machine with no listeners. `hitName` is the drawable name. Time advance applies the named or first linear animation when one exists, and also advances the state machine. Keyboard and gamepad shipped in Phase 3. Touch, semantic actions, and data set shipped in Phase 4. The player captures the manifest default artboard, not merely the first artboard in the file.
 
 ## Editor and `preview`
 
