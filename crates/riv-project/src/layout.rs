@@ -35,72 +35,45 @@ const PROP_CLIP: u16 = 196;
 const PROP_STYLE: u16 = 494;
 const PROP_FRACTIONAL_WIDTH: u16 = 706;
 const PROP_FRACTIONAL_HEIGHT: u16 = 707;
-const PROP_VIEW_MODEL_NAME: u16 = 557;
 
-const VIEW_MODEL_PROPERTIES: &[(&str, u16)] = &[
-    ("ViewModelPropertyNumber", 431),
-    ("ViewModelPropertyString", 443),
-    ("ViewModelPropertyBoolean", 448),
-    ("ViewModelPropertyColor", 440),
-    ("ViewModelPropertyTrigger", 502),
-    ("ViewModelPropertyEnum", 509),
-    ("ViewModelPropertyEnumCustom", 439),
-    ("ViewModelPropertyList", 434),
-    ("ViewModelPropertyViewModel", 436),
-    ("ViewModelPropertyArtboard", 598),
-    ("ViewModelPropertyAssetImage", 585),
-    ("ViewModelPropertyAssetFont", 1034),
-    ("ViewModelPropertyAssetBlob", 1043),
-    ("ViewModelPropertySymbolListIndex", 564),
+const VIEW_MODEL_PROPERTIES: &[&str] = &[
+    "ViewModelPropertyNumber",
+    "ViewModelPropertyString",
+    "ViewModelPropertyBoolean",
+    "ViewModelPropertyColor",
+    "ViewModelPropertyTrigger",
+    "ViewModelPropertyEnum",
+    "ViewModelPropertyEnumCustom",
+    "ViewModelPropertyList",
+    "ViewModelPropertyViewModel",
+    "ViewModelPropertyArtboard",
+    "ViewModelPropertyAssetImage",
+    "ViewModelPropertyAssetFont",
+    "ViewModelPropertyAssetBlob",
+    "ViewModelPropertySymbolListIndex",
 ];
 
-pub fn compile_view_models(roots: &[RmlNode], file: &mut RivFile, ctx: &mut Ctx) {
+pub fn compile_view_models(roots: &[RmlNode], _file: &mut RivFile, ctx: &mut Ctx) {
+    // Data binding writes the view-model objects. Layout only indexes names
+    // so list sources and map rules can resolve after that compile.
     let mut view_model_id = 0u64;
     for node in roots {
         if node.name != "ViewModel" {
             continue;
         }
-        let mut view_model = RivObject::new(435);
         if let Some(name) = node.attrs.get("name") {
-            view_model.set(
-                PROP_VIEW_MODEL_NAME,
-                FieldKind::Bytes,
-                PropertyValue::Bytes(name.clone().into_bytes()),
-            );
             if ctx.view_models.contains_key(name) {
                 missing_name(node, ctx, format!("view model name {name} is already used"));
             } else {
                 ctx.view_models.insert(name.clone(), view_model_id);
             }
         }
-        if let Some(kind) = node.attrs.get("viewModelType") {
-            let value = match kind.as_str() {
-                "global" => 1,
-                "normal" | "none" => 0,
-                other => other.parse().unwrap_or(0),
-            };
-            view_model.set(981, FieldKind::Uint, PropertyValue::Uint(value));
-        }
-        file.objects.push(view_model);
         let mut property_id = 0u64;
         for child in &node.children {
-            let Some((_, type_key)) = VIEW_MODEL_PROPERTIES.iter().find(|(name, _)| *name == child.name) else {
-                ctx.diagnostics.push(Diagnostic::error(
-                    "rml.layout",
-                    child.file.clone(),
-                    child.line,
-                    child.column,
-                    format!("{} is not a view model property", child.name),
-                ));
+            if !VIEW_MODEL_PROPERTIES.iter().any(|name| *name == child.name) {
                 continue;
-            };
-            let mut property = RivObject::new(*type_key);
+            }
             if let Some(name) = child.attrs.get("name") {
-                property.set(
-                    PROP_VIEW_MODEL_NAME,
-                    FieldKind::Bytes,
-                    PropertyValue::Bytes(name.clone().into_bytes()),
-                );
                 if child.name == "ViewModelPropertyList" {
                     if ctx.list_properties.contains_key(name) {
                         missing_name(child, ctx, format!("list property name {name} is already used"));
@@ -111,7 +84,6 @@ pub fn compile_view_models(roots: &[RmlNode], file: &mut RivFile, ctx: &mut Ctx)
             } else if child.name == "ViewModelPropertyList" {
                 missing_name(child, ctx, "ViewModelPropertyList needs a name");
             }
-            file.objects.push(property);
             property_id += 1;
         }
         view_model_id += 1;

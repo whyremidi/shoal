@@ -147,6 +147,7 @@ const KNOWN_TYPES: &[&str] = &[
     "GridItemPlacement",
     "KeyFrameUint",
     "ViewModel",
+    "ViewModelInstance",
     "ViewModelPropertyNumber",
     "ViewModelPropertyString",
     "ViewModelPropertyBoolean",
@@ -161,6 +162,88 @@ const KNOWN_TYPES: &[&str] = &[
     "ViewModelPropertyAssetFont",
     "ViewModelPropertyAssetBlob",
     "ViewModelPropertySymbolListIndex",
+    "ViewModelInstanceNumber",
+    "ViewModelInstanceString",
+    "ViewModelInstanceBoolean",
+    "ViewModelInstanceColor",
+    "ViewModelInstanceTrigger",
+    "ViewModelInstanceEnum",
+    "ViewModelInstanceList",
+    "ViewModelInstanceListItem",
+    "ViewModelInstanceViewModel",
+    "ViewModelInstanceArtboard",
+    "ViewModelInstanceAssetImage",
+    "ViewModelInstanceAssetFont",
+    "ViewModelInstanceAssetBlob",
+    "ViewModelInstanceSymbolListIndex",
+    "DataEnum",
+    "DataEnumCustom",
+    "DataEnumValue",
+    "DataBind",
+    "DataBindContext",
+    "DataBindPath",
+    "CustomPropertyGroup",
+    "CustomPropertyNumber",
+    "CustomPropertyString",
+    "CustomPropertyBoolean",
+    "CustomPropertyColor",
+    "CustomPropertyTrigger",
+    "CustomPropertyEnum",
+    "DataConverterStringPad",
+    "DataConverterStringTrim",
+    "DataConverterToString",
+    "DataConverterStringRemoveZeros",
+    "DataConverterStringTemplate",
+    "DataConverterRounder",
+    "DataConverterOperation",
+    "DataConverterOperationValue",
+    "DataConverterRangeMapper",
+    "DataConverterInterpolator",
+    "DataConverterFormula",
+    "DataConverterToNumber",
+    "DataConverterBooleanNegate",
+    "DataConverterNumberToList",
+    "DataConverterListToLength",
+    "DataConverterTrigger",
+    "DataConverterGroup",
+    "DataConverterGroupItem",
+    "StringTemplateArgument",
+    "StringTemplateArgumentString",
+    "StringTemplateArgumentNumber",
+    "FormulaToken",
+    "FormulaTokenArgumentSeparator",
+    "FormulaTokenParenthesis",
+    "FormulaTokenParenthesisClose",
+    "FormulaTokenOperation",
+    "FormulaTokenFunction",
+    "FormulaTokenValue",
+    "FormulaTokenParenthesisOpen",
+    "FormulaTokenInput",
+    "BindableProperty",
+    "BindablePropertyString",
+    "BindablePropertyBoolean",
+    "BindablePropertyNumber",
+    "BindablePropertyEnum",
+    "BindablePropertyColor",
+    "BindablePropertyTrigger",
+    "BindablePropertyInteger",
+    "BindablePropertyAsset",
+    "BindablePropertyList",
+    "BindablePropertyId",
+    "BindablePropertyArtboard",
+    "BindablePropertyViewModel",
+    "ListenerInputTypeViewModel",
+    "ListenerViewModelChange",
+    "TransitionViewModelCondition",
+    "TransitionPropertyViewModelComparator",
+    "TransitionValueBooleanComparator",
+    "TransitionValueColorComparator",
+    "TransitionValueNumberComparator",
+    "TransitionValueEnumComparator",
+    "TransitionValueStringComparator",
+    "TransitionValueTriggerComparator",
+    "TransitionValueAssetComparator",
+    "TransitionValueArtboardComparator",
 ];
 
 pub fn authored_type(name: &str) -> bool {
@@ -325,7 +408,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
     matches!(
         (ty, key),
         ("Rive", "version" | "kind")
-            | ("Artboard", "width" | "height" | "originX" | "originY" | "defaultStateMachine" | "style" | "clip" | "fractionalWidth" | "fractionalHeight")
+            | ("Artboard", "width" | "height" | "originX" | "originY" | "defaultStateMachine" | "style" | "clip" | "fractionalWidth" | "fractionalHeight" | "viewModel")
             | (
                 "Shape" | "Node" | "Group" | "Solo" | "Image" | "Text" | "NestedArtboard" | "TextInput",
                 "x" | "y" | "rotation" | "scaleX" | "scaleY" | "opacity"
@@ -354,7 +437,7 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("DrawRules", "target")
             | ("DrawTarget", "target" | "placement")
             | ("KeyFrameId", "frame" | "value")
-            | ("NestedArtboard", "artboard" | "width" | "height")
+            | ("NestedArtboard", "artboard" | "width" | "height" | "isStateful")
             | ("Image", "asset" | "originX" | "originY" | "embed")
             | ("NSlicer", "asset")
             | ("Axis", "offset" | "normalized" | "axis")
@@ -527,7 +610,6 @@ fn known_attr(ty: &str, key: &str) -> bool {
             )
             | ("ArtboardListMapRule", "artboard" | "viewModel")
             | ("ForegroundLayoutDrawable", "x" | "y")
-            | ("ViewModel", "viewModelType")
             | (
                 "ScrollConstraint",
                 "scrollOffsetX"
@@ -546,6 +628,87 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("DraggableConstraint", "direction")
             | ("GridTrack", "collection" | "trackValue" | "trackMaxValue" | "trackType" | "trackMaxType")
             | ("GridItemPlacement", "gridColumn" | "gridRow" | "gridColumnSpan" | "gridRowSpan")
+            | ("ViewModel", "viewModelType")
+            | ("ViewModelInstance" | "ViewModelPropertyViewModel" | "ViewModelInstanceListItem" | "DataConverterNumberToList", "viewModel")
+            | ("ViewModelInstanceListItem", "viewModelInstance")
+            | ("ViewModelPropertyEnumCustom" | "CustomPropertyEnum", "enum")
+            | (
+                "ViewModelPropertyNumber"
+                    | "ViewModelPropertyString"
+                    | "ViewModelPropertyBoolean"
+                    | "ViewModelPropertyColor"
+                    | "ViewModelPropertyTrigger"
+                    | "ViewModelPropertyEnum"
+                    | "ViewModelPropertyEnumCustom"
+                    | "ViewModelPropertyList"
+                    | "ViewModelPropertyViewModel"
+                    | "ViewModelPropertyArtboard"
+                    | "ViewModelPropertyAssetImage"
+                    | "ViewModelPropertyAssetFont"
+                    | "ViewModelPropertyAssetBlob"
+                    | "ViewModelPropertySymbolListIndex",
+                "componentProps"
+            )
+            | (
+                "ViewModelInstanceNumber"
+                    | "ViewModelInstanceString"
+                    | "ViewModelInstanceBoolean"
+                    | "ViewModelInstanceColor"
+                    | "ViewModelInstanceEnum"
+                    | "ViewModelInstanceViewModel"
+                    | "ViewModelInstanceArtboard"
+                    | "ViewModelInstanceAssetImage"
+                    | "ViewModelInstanceAssetFont"
+                    | "ViewModelInstanceAssetBlob"
+                    | "ViewModelInstanceSymbolListIndex"
+                    | "CustomPropertyNumber"
+                    | "CustomPropertyString"
+                    | "CustomPropertyBoolean"
+                    | "CustomPropertyColor"
+                    | "CustomPropertyEnum"
+                    | "StringTemplateArgument"
+                    | "StringTemplateArgumentString"
+                    | "StringTemplateArgumentNumber"
+                    | "BindableProperty"
+                    | "BindablePropertyString"
+                    | "BindablePropertyBoolean"
+                    | "BindablePropertyNumber"
+                    | "BindablePropertyEnum"
+                    | "BindablePropertyColor"
+                    | "BindablePropertyTrigger"
+                    | "BindablePropertyInteger"
+                    | "BindablePropertyAsset"
+                    | "BindablePropertyList"
+                    | "BindablePropertyId"
+                    | "BindablePropertyArtboard"
+                    | "BindablePropertyViewModel",
+                "propertyValue" | "value"
+            )
+            | ("DataEnumValue", "key" | "value")
+            | ("DataBind" | "DataBindContext", "property" | "path" | "converter" | "direction" | "prefer" | "once" | "relative")
+            | ("DataBindPath", "path" | "isRelative")
+            | ("DataConverterStringPad", "length" | "text" | "padType")
+            | ("DataConverterStringTrim", "trimType")
+            | ("DataConverterToString", "decimals" | "colorFormat")
+            | ("DataConverterRounder", "decimals")
+            | ("DataConverterOperation" | "FormulaTokenOperation", "operationType")
+            | ("DataConverterOperationValue" | "FormulaTokenValue", "operationValue")
+            | ("DataConverterRangeMapper", "minInput" | "maxInput" | "minOutput" | "maxOutput" | "clamp" | "reverse" | "modulo" | "interpolator")
+            | ("DataConverterInterpolator", "duration" | "interpolator")
+            | ("DataConverterFormula", "randomMode")
+            | ("FormulaTokenFunction", "functionType")
+            | ("DataConverterGroupItem", "converter")
+            | ("ListenerInputTypeViewModel", "path")
+            | ("ListenerViewModelChange", "value")
+            | ("TransitionViewModelCondition", "opValue" | "op")
+            | (
+                "TransitionValueBooleanComparator"
+                    | "TransitionValueColorComparator"
+                    | "TransitionValueNumberComparator"
+                    | "TransitionValueEnumComparator"
+                    | "TransitionValueStringComparator",
+                "value"
+            )
     )
 }
 
