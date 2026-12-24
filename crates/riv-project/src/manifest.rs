@@ -11,12 +11,32 @@ pub struct Manifest {
     pub assets: Vec<String>,
     #[serde(default)]
     pub scripts: ScriptSettings,
+    #[serde(default)]
+    pub gpu: GpuSettings,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct ScriptSettings {
     #[serde(default)]
     pub enable_unsigned_local: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct GpuSettings {
+    #[serde(default = "default_true")]
+    pub enable_gpu_canvas: bool,
+}
+
+impl Default for GpuSettings {
+    fn default() -> Self {
+        Self {
+            enable_gpu_canvas: true,
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_artboard() -> String {
@@ -62,6 +82,7 @@ fn parse_manifest(text: &str) -> Result<Manifest, String> {
         default_artboard: default_artboard(),
         assets: Vec::new(),
         scripts: ScriptSettings::default(),
+        gpu: GpuSettings::default(),
     };
     for (index, raw) in text.lines().enumerate() {
         let line = raw.trim();
@@ -76,6 +97,7 @@ fn parse_manifest(text: &str) -> Result<Manifest, String> {
         match key {
             "default_artboard" => manifest.default_artboard = value.to_string(),
             "enable_unsigned_local" => manifest.scripts.enable_unsigned_local = value == "true",
+            "enable_gpu_canvas" => manifest.gpu.enable_gpu_canvas = value != "false",
             "assets" => {}
             other => return Err(format!("unknown manifest key {other}")),
         }

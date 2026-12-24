@@ -13,7 +13,7 @@ mod schema;
 pub use compile::{compile_project, CompiledProject};
 pub use diagnostic::{Diagnostic, Severity};
 pub use import::{agents_md, import_riv, ImportReport};
-pub use manifest::{load_manifest, Manifest};
+pub use manifest::{load_manifest, manifest_path, Manifest};
 pub use rml::{parse_project_rml, RmlNode};
 pub mod rml_node {
     pub use crate::rml::RmlNode;

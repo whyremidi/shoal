@@ -9,6 +9,8 @@ static const char* g_error = "MIT runtime is not linked in this build";
 
 int rive_stack_runtime_available(void) { return 0; }
 
+int rive_stack_gpu_canvas(const void*) { return 0; }
+
 void* rive_stack_load(const uint8_t*, size_t, char* err, size_t err_len)
 {
     if (err && err_len)
@@ -18,7 +20,7 @@ void* rive_stack_load(const uint8_t*, size_t, char* err, size_t err_len)
     return nullptr;
 }
 
-void* rive_stack_load_with_assets(const uint8_t*, size_t, const char*, char* err, size_t err_len)
+void* rive_stack_load_with_assets(const uint8_t*, size_t, const char*, int, char* err, size_t err_len)
 {
     return rive_stack_load(nullptr, 0, err, err_len);
 }
