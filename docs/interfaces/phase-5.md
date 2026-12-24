@@ -2,7 +2,7 @@
 
 These types are the Phase 5 contract for scripting and GPU features. Phase 1 through Phase 4 commands, JSON, project layout, and the starter scene stay the same. A Phase 1 project still verifies and exports to the same bytes. Earlier fixtures still parse.
 
-This issue freezes the contract. It does not compile AnimaScript, play GPU Canvas content, report the new diagnostics, or enforce the host flags, and it does not add `test` to the CLI. This stack does not forge a signature. It does not claim that official runtimes play newly authored unsigned Luau or shaders.
+This issue freezes the contract. It does not compile AnimaScript, play GPU Canvas content, report the new diagnostics, or add the host flags, and it does not add `test` to the CLI. This stack does not forge a signature. It does not claim that official runtimes play newly authored unsigned Luau or shaders.
 
 Type keys and property keys below come from the MIT generated headers. Tracks compile against those keys.
 
@@ -64,13 +64,15 @@ Scripted objects read `ScriptInput*` values, receive pointer events, and use dat
 
 #### `fetch` and `decodeFile`
 
-Script `fetch` stays off until the host enables it with `enable_fetch`. `context:decodeFile` decodes bytes the script already holds, and a file it decodes keeps the host's signature requirement. Luau scripts get neither one unless the runtime is built with `--with_rive_scriptnet`, which the current build does not pass.
+Script `fetch` stays off until the host enables it with `enable_fetch`. `context:decodeFile` decodes bytes the script already holds, and a file it decodes plays under the same signature policy as the file that decoded it. Luau scripts get neither one unless the runtime is built with `--with_rive_scriptnet`, which the current build does not pass.
 
 ### Preserve-only Luau and shaders
 
 Luau `ScriptAsset` records, `ShaderAsset` records, and their `FileAssetContents` are preserve-only. `import` keeps the content bytes and any signature, and `export` writes them back unchanged. Phase 5 adds no RML or CLI path that writes Luau bytecode, shader source, shader variants, or a signature.
 
 A signature is `FileAssetContents.signature`, or the signed header inside the content. This stack does not write, strip, rewrite, or verify it, and does not report content as signed by Rive.
+
+Preserve-only limits authoring, not playback. Unsigned Luau and shaders keep running in the local tools build as they do today. The runtime build keeps `--with_rive_tools`, and the player keeps calling `File::import` without `requireSignedScripts`.
 
 ### GPU
 
@@ -81,13 +83,16 @@ Playback keeps the Rive Renderer. Canvas2D-only playback is not complete.
 | Bitmap cache | `BitmapCache` | Rive Renderer and GPU Canvas |
 | Layer mask, alpha and luminance | `LayerMask` | Rive Renderer and GPU Canvas |
 | Vector feather | `Feather` | Rive Renderer |
-| Component and image mesh | `Mesh` | Rive Renderer |
+| Image mesh | `Mesh` on an `Image` | Rive Renderer |
+| Component mesh | `Mesh` on a `NestedArtboard` | Rive Renderer and GPU Canvas |
 | Custom shader | `ShaderAsset` | GPU Canvas; see the signature diagnostics |
 | 3D, camera, and light | scripts, `ShaderAsset`, `BlobAsset` | GPU Canvas |
 
 The MIT headers have no 3D, camera, or light core type. Those are script and shader content that draws into a GPU Canvas, with model bytes carried in a `BlobAsset`. Scripts reach the GPU Canvas through `context:gpuCanvas()`.
 
-The player turns GPU Canvas on for a file that has a `BitmapCache`, a `LayerMask`, or a `ShaderAsset`, or whose script asks for `context:gpuCanvas()`. The host flag `enable_gpu_canvas` can turn it off. When a file needs GPU Canvas and the flag is off, or the host has no GPU render context, the player reports `gpu.unavailable` and does not claim the frame is complete.
+The pinned runtime draws a component mesh by rasterizing the nested artboard into an offscreen GPU canvas. Without one, it draws the component undeformed.
+
+The player turns GPU Canvas on for a file that has a `BitmapCache`, a `LayerMask`, a component mesh, or a `ShaderAsset`, or whose script asks for `context:gpuCanvas()`. The host flag `enable_gpu_canvas` can turn it off. When a file needs GPU Canvas and the flag is off, or the host has no GPU render context, the player reports `gpu.unavailable` and does not claim the frame is complete.
 
 `riv-runtime` already compiles with `RIVE_CANVAS`, `RIVE_ORE`, and `ORE_BACKEND_GL`. Those defines are not evidence that GPU Canvas playback works. The GPU track proves each row above with a fixture.
 
@@ -98,12 +103,11 @@ The player host takes one set of flags, `HostFlags` in `riv-player`. A project s
 | Flag | Manifest table | Default | Effect |
 | --- | --- | --- | --- |
 | `enable_gpu_canvas` | `[gpu]` | `true` | Allow GPU Canvas for files that need it |
-| `enable_unsigned_local` | `[scripts]` | `false` | Run unsigned Luau and shaders in a local tools build |
 | `enable_fetch` | `[scripts]` | `false` | Allow script `fetch` |
 
-All three keys are optional. `create` and `import` keep writing the Phase 1 manifest.
+Both keys are optional. `create` and `import` keep writing the Phase 1 manifest.
 
-`enable_unsigned_local` is the existing script host flag. The manifest parser reads it today, but nothing enforces it, and the linked tools build runs unsigned Luau either way. Phase 5 passes the runtime `requireSignedScripts = !enable_unsigned_local`, which covers Luau and shaders. The runtime does not gate AnimaScript wasm modules on a signature. A frame rendered with `enable_unsigned_local` is a local preview, and the signature diagnostics are still reported.
+`enable_unsigned_local` is the existing script host flag under `[scripts]`. The manifest parser reads it, and nothing enforces it. Phase 5 keeps it that way: it is not a `HostFlags` field, and unsigned Luau and shaders run whether it is `true` or `false`, for a project or a `.riv`.
 
 With `enable_fetch` false, the host installs no network transport and turns fetch off on the wasm VM, so every request is denied.
 
@@ -229,7 +233,7 @@ These codes are shared by all Phase 5 tracks:
 
 Official product runtimes refuse unsigned Luau or shaders. `verify` and `inspect` say so with `signature.luau` or `signature.shader`, and the message says that this stack does not forge or claim a Rive signature. They report the code whenever that content is present, because this stack does not verify signatures. AnimaScript needs no signature, so a `ScriptModuleAsset` and the AnimaScript `ScriptAsset` records that use it get neither code.
 
-The signature codes are warnings. They do not make `verify` fail. `inspect` lists them in `diagnostics` and `result.problems`, for a project or a `.riv`. The `signatures` array in `screenshot` JSON keeps its `{ "code", "message" }` rows.
+The signature codes are warnings. Whether a signature is missing, invalid, or present, they never stop playback, `export`, or `test`, and they do not make `verify` fail. `inspect` lists them in `diagnostics` and `result.problems`, for a project or a `.riv`. The `signatures` array in `screenshot` JSON keeps its `{ "code", "message" }` rows.
 
 ## `test`
 
@@ -272,6 +276,6 @@ Missing script support exits with a diagnostic: `script.compile_unsupported` whe
 - Phase 1 through Phase 4 fixtures still parse, verify, and export.
 - Earlier commands keep their JSON fields and exit codes. Exit codes stay 0, 1, 2, and 3.
 - Import and export keep unknown data, Luau, shaders, and signatures.
-- One playback change is intentional: once `enable_unsigned_local` is enforced, unsigned Luau and shaders stay inert unless the project sets it to `true`.
+- Unsigned Luau and shaders keep playing as they do today.
 - Export stays deterministic and splash-free.
 - This stack is not official Rive. It reads and writes `.riv` files that current runtimes can play.
