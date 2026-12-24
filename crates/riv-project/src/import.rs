@@ -1,7 +1,6 @@
 use crate::diagnostic::Diagnostic;
 use riv_format::{
-    read_riv, splash_findings, type_name, PropertyValue, RivFile, TYPE_ARTBOARD, TYPE_SCRIPT_ASSET,
-    TYPE_SHADER_ASSET,
+    read_riv, signature_required, splash_findings, type_name, PropertyValue, RivFile, TYPE_ARTBOARD,
 };
 use std::fs;
 use std::path::Path;
@@ -97,15 +96,15 @@ pub fn import_riv(project: &Path, riv_path: &Path) -> Result<ImportReport, Vec<D
                 }
             }
         }
-        if object.type_key == TYPE_SCRIPT_ASSET || object.type_key == TYPE_SHADER_ASSET {
-            diagnostics.push(Diagnostic::warning(
-                "signature.required",
-                riv_path.display().to_string(),
-                1,
-                1,
-                "Luau or shader content needs a Rive signature for official product runtimes",
-            ));
-        }
+    }
+    for _ in signature_required(&file) {
+        diagnostics.push(Diagnostic::warning(
+            "signature.required",
+            riv_path.display().to_string(),
+            1,
+            1,
+            "Luau or shader content needs a Rive signature for official product runtimes",
+        ));
     }
     for finding in splash_findings(&file) {
         diagnostics.push(Diagnostic::warning(
