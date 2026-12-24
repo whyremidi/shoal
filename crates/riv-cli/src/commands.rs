@@ -1,5 +1,5 @@
 use riv_format::{read_riv, splash_findings, write_riv};
-use riv_player::{write_png, Player};
+use riv_player::{signature_diagnostics, write_png, Player, SignatureDiagnostic};
 use riv_project::{
     compile_project, import_riv, lookup_schema, Diagnostic, SchemaQuery, Severity,
 };
@@ -49,7 +49,10 @@ pub fn create(path: &Path, json_out: bool) -> u8 {
 }
 
 pub fn verify(path: &Path, json_out: bool) -> u8 {
-    let compiled = compile_project(path);
+    let mut compiled = compile_project(path);
+    compiled
+        .diagnostics
+        .extend(signature_warnings(signature_diagnostics(&compiled.file), path));
     let ok = compiled.diagnostics.iter().all(|d| d.severity != Severity::Error);
     emit(
         json_out,
@@ -66,7 +69,10 @@ pub fn inspect(path: &Path, json_out: bool) -> u8 {
     if path.extension().and_then(|s| s.to_str()) == Some("riv") {
         return inspect_riv(path, json_out);
     }
-    let compiled = compile_project(path);
+    let mut compiled = compile_project(path);
+    compiled
+        .diagnostics
+        .extend(signature_warnings(signature_diagnostics(&compiled.file), path));
     let objects: Vec<_> = compiled
         .file
         .objects
@@ -108,12 +114,13 @@ fn inspect_riv(path: &Path, json_out: bool) -> u8 {
                 .iter()
                 .map(|o| json!({"type_key": o.type_key, "name": o.name()}))
                 .collect();
+            let problems = signature_warnings(signature_diagnostics(&file), path);
             emit(
                 json_out,
                 true,
                 "inspect",
-                vec![],
-                json!({"objects": objects, "problems": []}),
+                problems.clone(),
+                json!({"objects": objects, "problems": problems}),
                 "inspected",
                 0,
             )
@@ -381,7 +388,7 @@ pub fn sheet(
         json_out,
         true,
         "sheet",
-        vec![],
+        signature_warnings(player.signature_diagnostics(), path),
         json!({"path": output.display().to_string(), "width": sheet_w, "height": sheet_h, "frames": frames, "times": times, "animation": animation}),
         &format!("wrote {}", output.display()),
         0,
@@ -540,7 +547,7 @@ pub fn drive(
                 json_out,
                 true,
                 "drive",
-                vec![],
+                signature_warnings(player.signature_diagnostics(), path),
                 json!({"path": output.display().to_string(), "width": frame.width, "height": frame.height, "hit": hit, "hitName": hit_name, "time": time}),
                 &format!("wrote {}", output.display()),
                 0,
@@ -567,7 +574,8 @@ pub fn data_dump(
     match player.data_dump(time) {
         Ok(payload) => {
             let result = serde_json::from_str(&payload).unwrap_or(json!({}));
-            emit(json_out, true, "data-dump", vec![], result, "dumped", 0)
+            let warnings = signature_warnings(player.signature_diagnostics(), path);
+            emit(json_out, true, "data-dump", warnings, result, "dumped", 0)
         }
         Err(err) => emit(json_out, false, "data-dump", vec![], json!({}), &err.message, 1),
     }
@@ -581,7 +589,8 @@ pub fn semantics(path: &Path, artboard: Option<&str>, time: f32, json_out: bool)
     match player.semantics(time) {
         Ok(payload) => {
             let result = serde_json::from_str(&payload).unwrap_or(json!({}));
-            emit(json_out, true, "semantics", vec![], result, "semantics", 0)
+            let warnings = signature_warnings(player.signature_diagnostics(), path);
+            emit(json_out, true, "semantics", warnings, result, "semantics", 0)
         }
         Err(err) => emit(json_out, false, "semantics", vec![], json!({}), &err.message, 1),
     }
@@ -618,7 +627,7 @@ pub fn render_audio(
                 json_out,
                 true,
                 "render-audio",
-                vec![],
+                signature_warnings(player.signature_diagnostics(), path),
                 json!({
                     "path": output.display().to_string(),
                     "sampleRate": capture.sample_rate,
@@ -726,6 +735,9 @@ pub fn preview(path: &Path, port: u16, set: &[String], save: bool, json_out: boo
     if save && set.is_empty() {
         return emit(json_out, false, "preview", vec![], json!({}), "preview --save needs --set", 2);
     }
+    for warning in signature_warnings(signature_diagnostics(&compile_project(path).file), path) {
+        eprintln!("{}: {}", warning.code, warning.message);
+    }
     match riv_editor::serve(path, port) {
         Ok(()) => 0,
         Err(err) => emit(json_out, false, "preview", vec![], json!({}), &err, 1),
@@ -754,6 +766,17 @@ fn key_code(name: &str) -> i32 {
         other if other.len() == 1 => other.chars().next().unwrap().to_ascii_uppercase() as i32,
         other => other.parse().unwrap_or(32),
     }
+}
+
+/// Warnings only: unsigned content still runs and exports here.
+fn signature_warnings(found: Vec<SignatureDiagnostic>, input: &Path) -> Vec<Diagnostic> {
+    let preserved = input.join("preserved/source.riv");
+    let source = if preserved.exists() { preserved } else { input.to_path_buf() };
+    found
+        .into_iter()
+        .filter(|found| found.code.starts_with("signature."))
+        .map(|found| Diagnostic::warning(found.code, source.display().to_string(), 1, 1, found.message))
+        .collect()
 }
 
 fn load_player(path: &Path) -> Result<Player, String> {

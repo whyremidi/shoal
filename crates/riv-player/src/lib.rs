@@ -1,4 +1,6 @@
-use riv_format::{read_riv, splash_findings, RivFile, TYPE_SCRIPT_ASSET, TYPE_SHADER_ASSET};
+use riv_format::{
+    read_riv, signature_required, splash_findings, RivFile, TYPE_SCRIPT_ASSET, TYPE_SHADER_ASSET,
+};
 use riv_runtime::{runtime_available, NativePlayer, RuntimeError};
 
 pub use riv_runtime::AudioCapture;
@@ -273,19 +275,22 @@ pub fn validate_screenshot_size(width: u32, height: u32) -> Result<(), String> {
 
 pub fn signature_diagnostics(file: &RivFile) -> Vec<SignatureDiagnostic> {
     let mut out = Vec::new();
-    let has_script = file.objects.iter().any(|o| o.type_key == TYPE_SCRIPT_ASSET);
-    let has_shader = file.objects.iter().any(|o| o.type_key == TYPE_SHADER_ASSET);
-    if has_script {
-        out.push(SignatureDiagnostic {
-            code: "signature.luau".into(),
-            message: "file contains Luau; official product runtimes need a valid Rive signature. This stack does not claim a signature.".into(),
-        });
-    }
-    if has_shader {
-        out.push(SignatureDiagnostic {
-            code: "signature.shader".into(),
-            message: "file contains shaders; official product runtimes need a valid Rive signature. This stack does not claim a signature.".into(),
-        });
+    let required = signature_required(file);
+    for (type_key, code, content) in [
+        (TYPE_SCRIPT_ASSET, "signature.luau", "Luau"),
+        (TYPE_SHADER_ASSET, "signature.shader", "shaders"),
+    ] {
+        if required
+            .iter()
+            .any(|&index| file.objects[index].type_key == type_key)
+        {
+            out.push(SignatureDiagnostic {
+                code: code.into(),
+                message: format!(
+                    "file contains {content}; official product runtimes refuse {content} without a valid Rive signature. This stack does not verify signatures, and does not forge or claim a Rive signature."
+                ),
+            });
+        }
     }
     for finding in splash_findings(file) {
         out.push(SignatureDiagnostic {

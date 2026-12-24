@@ -7,7 +7,7 @@ mod reader;
 mod splash;
 mod writer;
 
-pub use indexes::{resolve_indexes, IndexSpaces};
+pub use indexes::{resolve_indexes, signature_required, IndexSpaces};
 pub use model::{
     FieldKind, Header, Property, PropertyValue, RivFile, RivObject, FORMAT_MAJOR, FORMAT_MINOR,
 };
