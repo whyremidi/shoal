@@ -39,6 +39,8 @@ The compiler track records pass or fail before any release note or help text cla
 
 Playing AnimaScript needs a runtime built with `--scripting_vm=both`, which includes the wasm VM beside Luau. `scripts/build-runtime.sh` currently builds the Luau VM only, so the current build does not run AnimaScript modules.
 
+A file that mixes AnimaScript and Luau must keep its Luau playing in a `--scripting_vm=both` build. Today's Luau-only build runs that Luau, so playback must not regress. The pinned runtime does not do this by itself: once a wasm module starts, `File::registerScripts` returns before it registers any Luau.
+
 #### Protocols
 
 `ScriptAsset` names its source file under `assets/` with `asset` and its protocol with `protocol`. `protocol` is a compiler hint and is not written to `.riv`.
@@ -85,14 +87,16 @@ Playback keeps the Rive Renderer. Canvas2D-only playback is not complete.
 | Vector feather | `Feather` | Rive Renderer |
 | Image mesh | `Mesh` on an `Image` | Rive Renderer |
 | Component mesh | `Mesh` on a `NestedArtboard` | Rive Renderer and GPU Canvas |
+| Component N-slice | `NSlicer` on a `NestedArtboard` | Rive Renderer and GPU Canvas |
+| Artboard paint | `PaintImage` with `artboard` | Rive Renderer and GPU Canvas |
 | Custom shader | `ShaderAsset` | GPU Canvas; see the signature diagnostics |
 | 3D, camera, and light | scripts, `ShaderAsset`, `BlobAsset` | GPU Canvas |
 
 The MIT headers have no 3D, camera, or light core type. Those are script and shader content that draws into a GPU Canvas, with model bytes carried in a `BlobAsset`. Scripts reach the GPU Canvas through `context:gpuCanvas()`.
 
-The pinned runtime draws a component mesh by rasterizing the nested artboard into an offscreen GPU canvas. Without one, it draws the component undeformed.
+The pinned runtime draws component meshes, component N-slices, and artboard paints by rasterizing the source artboard into an offscreen GPU canvas. Without one, a mesh or N-slice component draws undeformed, and the paint does not show its artboard.
 
-The player turns GPU Canvas on for a file that has a `BitmapCache`, a `LayerMask`, a component mesh, or a `ShaderAsset`, or whose script asks for `context:gpuCanvas()`. The host flag `enable_gpu_canvas` can turn it off. When a file needs GPU Canvas and the flag is off, or the host has no GPU render context, the player reports `gpu.unavailable` and does not claim the frame is complete.
+The player turns GPU Canvas on for a file that has a `BitmapCache`, a `LayerMask`, a component mesh, a component N-slice, an artboard paint, or a `ShaderAsset`, or whose script asks for `context:gpuCanvas()`. The host flag `enable_gpu_canvas` can turn it off. When a file needs GPU Canvas and the flag is off, or the host has no GPU render context, the player reports `gpu.unavailable` and does not claim the frame is complete.
 
 `riv-runtime` already compiles with `RIVE_CANVAS`, `RIVE_ORE`, and `ORE_BACKEND_GL`. Those defines are not evidence that GPU Canvas playback works. The GPU track proves each row above with a fixture.
 
