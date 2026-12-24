@@ -1,5 +1,5 @@
 use riv_format::{read_riv, splash_findings, write_riv};
-use riv_player::{write_png, Player};
+use riv_player::{write_png, HostFlags, Player};
 use riv_project::{
     compile_project, import_riv, lookup_schema, Diagnostic, SchemaQuery, Severity,
 };
@@ -254,11 +254,12 @@ pub fn screenshot(
             return emit(json_out, false, "screenshot", vec![], json!({}), &message, 1);
         }
     };
+    let host = host_diagnostics(path, &player);
     let (art_w, art_h) = player.artboard_size().unwrap_or((400.0, 400.0));
     let width = width.unwrap_or(art_w.max(1.0) as u32);
     let height = height.unwrap_or(art_h.max(1.0) as u32);
     if let Err(err) = riv_player::validate_screenshot_size(width, height) {
-        return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
+        return emit(json_out, false, "screenshot", host.clone(), json!({}), &err, 1);
     }
     let frame = if let Some(name) = animation {
         player.screenshot_animation(Some(name), time, width, height, seed)
@@ -268,14 +269,14 @@ pub fn screenshot(
     match frame {
         Ok(frame) => {
             if let Err(err) = write_png(output, &frame) {
-                return emit(json_out, false, "screenshot", vec![], json!({}), &err, 1);
+                return emit(json_out, false, "screenshot", host.clone(), json!({}), &err, 1);
             }
             let signatures = player.signature_diagnostics();
             emit(
                 json_out,
                 true,
                 "screenshot",
-                vec![],
+                host.clone(),
                 json!({
                     "path": output.display().to_string(),
                     "width": frame.width,
@@ -288,7 +289,7 @@ pub fn screenshot(
                 0,
             )
         }
-        Err(err) => emit(json_out, false, "screenshot", vec![], json!({}), &err.message, 1),
+        Err(err) => emit(json_out, false, "screenshot", host.clone(), json!({}), &err.message, 1),
     }
 }
 
@@ -331,6 +332,7 @@ pub fn sheet(
         Ok(player) => player,
         Err(message) => return emit(json_out, false, "sheet", vec![], json!({}), &message, 1),
     };
+    let host = host_diagnostics(path, &player);
     let (art_w, art_h) = player.artboard_size().unwrap_or((400.0, 400.0));
     let width = art_w.max(1.0) as u32;
     let height = art_h.max(1.0) as u32;
@@ -362,7 +364,7 @@ pub fn sheet(
         };
         let frame = match frame {
             Ok(frame) => frame,
-            Err(err) => return emit(json_out, false, "sheet", vec![], json!({}), &err.message, 1),
+            Err(err) => return emit(json_out, false, "sheet", host.clone(), json!({}), &err.message, 1),
         };
         let col = index % columns;
         let row = index / columns;
@@ -375,13 +377,13 @@ pub fn sheet(
     let sheet_w = width * columns;
     let sheet_h = height * rows;
     if let Err(err) = write_rgba_png(output, sheet_w, sheet_h, &sheet) {
-        return emit(json_out, false, "sheet", vec![], json!({}), &err, 1);
+        return emit(json_out, false, "sheet", host.clone(), json!({}), &err, 1);
     }
     emit(
         json_out,
         true,
         "sheet",
-        vec![],
+        host.clone(),
         json!({"path": output.display().to_string(), "width": sheet_w, "height": sheet_h, "frames": frames, "times": times, "animation": animation}),
         &format!("wrote {}", output.display()),
         0,
@@ -404,6 +406,7 @@ pub fn drive(
         Ok(player) => player,
         Err(message) => return emit(json_out, false, "drive", vec![], json!({}), &message, 1),
     };
+    let host = host_diagnostics(path, &player);
     let mut time = 0.0f32;
     let mut hit = false;
     let mut hit_name = String::new();
@@ -516,7 +519,7 @@ pub fn drive(
                     json_out,
                     false,
                     "drive",
-                    vec![],
+                    host.clone(),
                     json!({}),
                     &format!(
                         "drive script line {} is not time, pointer, key, gamepad, touch, semantic, or data",
@@ -527,26 +530,26 @@ pub fn drive(
             }
         };
         if let Err(err) = result {
-            return emit(json_out, false, "drive", vec![], json!({}), &err.message, 1);
+            return emit(json_out, false, "drive", host.clone(), json!({}), &err.message, 1);
         }
     }
     let (art_w, art_h) = player.artboard_size().unwrap_or((400.0, 400.0));
     match player.draw_held(art_w.max(1.0) as u32, art_h.max(1.0) as u32, seed) {
         Ok(frame) => {
             if let Err(err) = write_png(output, &frame) {
-                return emit(json_out, false, "drive", vec![], json!({}), &err, 1);
+                return emit(json_out, false, "drive", host.clone(), json!({}), &err, 1);
             }
             emit(
                 json_out,
                 true,
                 "drive",
-                vec![],
+                host.clone(),
                 json!({"path": output.display().to_string(), "width": frame.width, "height": frame.height, "hit": hit, "hitName": hit_name, "time": time}),
                 &format!("wrote {}", output.display()),
                 0,
             )
         }
-        Err(err) => emit(json_out, false, "drive", vec![], json!({}), &err.message, 1),
+        Err(err) => emit(json_out, false, "drive", host.clone(), json!({}), &err.message, 1),
     }
 }
 
@@ -561,15 +564,16 @@ pub fn data_dump(
         Ok(player) => player,
         Err(message) => return emit(json_out, false, "data-dump", vec![], json!({}), &message, 1),
     };
+    let host = host_diagnostics(path, &player);
     if let Err(err) = player.bind_instance(instance) {
-        return emit(json_out, false, "data-dump", vec![], json!({}), &err.message, 1);
+        return emit(json_out, false, "data-dump", host.clone(), json!({}), &err.message, 1);
     }
     match player.data_dump(time) {
         Ok(payload) => {
             let result = serde_json::from_str(&payload).unwrap_or(json!({}));
-            emit(json_out, true, "data-dump", vec![], result, "dumped", 0)
+            emit(json_out, true, "data-dump", host.clone(), result, "dumped", 0)
         }
-        Err(err) => emit(json_out, false, "data-dump", vec![], json!({}), &err.message, 1),
+        Err(err) => emit(json_out, false, "data-dump", host.clone(), json!({}), &err.message, 1),
     }
 }
 
@@ -578,12 +582,13 @@ pub fn semantics(path: &Path, artboard: Option<&str>, time: f32, json_out: bool)
         Ok(player) => player,
         Err(message) => return emit(json_out, false, "semantics", vec![], json!({}), &message, 1),
     };
+    let host = host_diagnostics(path, &player);
     match player.semantics(time) {
         Ok(payload) => {
             let result = serde_json::from_str(&payload).unwrap_or(json!({}));
-            emit(json_out, true, "semantics", vec![], result, "semantics", 0)
+            emit(json_out, true, "semantics", host.clone(), result, "semantics", 0)
         }
-        Err(err) => emit(json_out, false, "semantics", vec![], json!({}), &err.message, 1),
+        Err(err) => emit(json_out, false, "semantics", host.clone(), json!({}), &err.message, 1),
     }
 }
 
@@ -602,11 +607,12 @@ pub fn render_audio(
             return emit(json_out, false, "render-audio", vec![], json!({}), &message, 1);
         }
     };
+    let host = host_diagnostics(path, &player);
     let duration = duration.or_else(|| default_audio_duration(path, animation));
     match player.render_audio(animation, time, duration, sample_rate) {
         Ok(capture) => {
             if let Err(err) = write_wav(output, &capture) {
-                return emit(json_out, false, "render-audio", vec![], json!({}), &err, 1);
+                return emit(json_out, false, "render-audio", host.clone(), json!({}), &err, 1);
             }
             let peak = capture
                 .samples
@@ -618,7 +624,7 @@ pub fn render_audio(
                 json_out,
                 true,
                 "render-audio",
-                vec![],
+                host.clone(),
                 json!({
                     "path": output.display().to_string(),
                     "sampleRate": capture.sample_rate,
@@ -635,7 +641,7 @@ pub fn render_audio(
             json_out,
             false,
             "render-audio",
-            vec![],
+            host.clone(),
             json!({}),
             &err.message,
             1,
@@ -762,19 +768,41 @@ fn load_player(path: &Path) -> Result<Player, String> {
 
 fn load_player_artboard(path: &Path, artboard: Option<&str>) -> Result<Player, String> {
     let bytes = load_riv_bytes(path)?;
-    let (dir, default_artboard) = playback_context(path);
+    let (dir, default_artboard, flags) = playback_context(path);
     let chosen = artboard.or(default_artboard.as_deref());
-    Player::load_with_assets(&bytes, dir.as_deref(), chosen).map_err(|err| err.message)
+    Player::load_with_flags(&bytes, dir.as_deref(), chosen, flags).map_err(|err| err.message)
 }
 
-fn playback_context(path: &Path) -> (Option<PathBuf>, Option<String>) {
+fn playback_context(path: &Path) -> (Option<PathBuf>, Option<String>, HostFlags) {
     if path.extension().and_then(|s| s.to_str()) == Some("riv") {
-        return (path.parent().map(|dir| dir.to_path_buf()), None);
+        return (path.parent().map(|dir| dir.to_path_buf()), None, HostFlags::default());
     }
-    let artboard = riv_project::load_manifest(path)
-        .ok()
-        .map(|manifest| manifest.default_artboard);
-    (Some(path.to_path_buf()), artboard)
+    let manifest = riv_project::load_manifest(path).ok();
+    let flags = manifest.as_ref().map(|manifest| HostFlags {
+        enable_gpu_canvas: manifest.gpu.enable_gpu_canvas,
+    });
+    let artboard = manifest.map(|manifest| manifest.default_artboard);
+    (Some(path.to_path_buf()), artboard, flags.unwrap_or_default())
+}
+
+/// What the player host has to say about this file. A `.riv` reports itself;
+/// a project reports its manifest, where the host flags live.
+fn host_diagnostics(path: &Path, player: &Player) -> Vec<Diagnostic> {
+    let Some(message) = player.gpu_unavailable() else {
+        return Vec::new();
+    };
+    let file = if path.extension().and_then(|s| s.to_str()) == Some("riv") {
+        path.to_path_buf()
+    } else {
+        riv_project::manifest_path(path)
+    };
+    vec![Diagnostic::warning(
+        "gpu.unavailable",
+        file.display().to_string(),
+        1,
+        1,
+        message,
+    )]
 }
 
 fn load_riv_bytes(path: &Path) -> Result<Vec<u8>, String> {

@@ -1,5 +1,5 @@
 use riv_format::{read_riv, splash_findings, RivFile, TYPE_SCRIPT_ASSET, TYPE_SHADER_ASSET};
-use riv_runtime::{runtime_available, NativePlayer, RuntimeError};
+use riv_runtime::{runtime_available, GpuCanvas, NativePlayer, RuntimeError};
 
 pub use riv_runtime::AudioCapture;
 
@@ -12,6 +12,21 @@ pub struct ReportedEvent {
 pub struct SignatureDiagnostic {
     pub code: String,
     pub message: String,
+}
+
+/// Host switches. A project sets them in `shoal.toml`; a `.riv` uses the defaults.
+#[derive(Clone, Copy, Debug)]
+pub struct HostFlags {
+    /// Allow GPU Canvas for files that need it.
+    pub enable_gpu_canvas: bool,
+}
+
+impl Default for HostFlags {
+    fn default() -> Self {
+        Self {
+            enable_gpu_canvas: true,
+        }
+    }
 }
 
 pub struct Player {
@@ -36,8 +51,17 @@ impl Player {
         asset_dir: Option<&std::path::Path>,
         artboard: Option<&str>,
     ) -> Result<Self, RuntimeError> {
+        Self::load_with_flags(bytes, asset_dir, artboard, HostFlags::default())
+    }
+
+    pub fn load_with_flags(
+        bytes: &[u8],
+        asset_dir: Option<&std::path::Path>,
+        artboard: Option<&str>,
+        flags: HostFlags,
+    ) -> Result<Self, RuntimeError> {
         let dir = asset_dir.and_then(|path| path.to_str());
-        let mut native = NativePlayer::load_with_assets(bytes, dir)?;
+        let mut native = NativePlayer::load_with_assets(bytes, dir, flags.enable_gpu_canvas)?;
         if let Some(name) = artboard {
             native.select_artboard(name)?;
         }
@@ -53,6 +77,20 @@ impl Player {
 
     pub fn runtime_linked() -> bool {
         runtime_available()
+    }
+
+    /// The `gpu.unavailable` message when the file needs GPU Canvas and this
+    /// player cannot provide it, so its frames are incomplete.
+    pub fn gpu_unavailable(&self) -> Option<&'static str> {
+        match self.native.gpu_canvas() {
+            GpuCanvas::Disabled => Some(
+                "the file needs GPU Canvas and enable_gpu_canvas is false, so playback is incomplete",
+            ),
+            GpuCanvas::NoDevice => Some(
+                "the file needs GPU Canvas and this host has no GPU render context, so playback is incomplete",
+            ),
+            GpuCanvas::NotNeeded | GpuCanvas::On => None,
+        }
     }
 
     pub fn artboard_count(&self) -> usize {

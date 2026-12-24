@@ -870,6 +870,38 @@ pub(crate) fn compile_child(
             file.objects.push(feather);
             crate::data::compile_bind_children(node, "Feather", file, ctx);
         }
+        "BitmapCache" => {
+            *next_index += 1;
+            let mut cache = RivObject::new(136);
+            set_name(&mut cache, node);
+            cache.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+            if node.attrs.contains_key("resolution") {
+                cache.set(417, FieldKind::Float, PropertyValue::Float(parse_f32(node, "resolution", 1.0, ctx.diagnostics)));
+            }
+            if let Some(flags) = node.attrs.get("cacheFlags") {
+                cache.set(418, FieldKind::Uint, PropertyValue::Uint(flags.parse().unwrap_or(1)));
+            }
+            file.objects.push(cache);
+            crate::data::compile_bind_children(node, "BitmapCache", file, ctx);
+        }
+        "LayerMask" => {
+            *next_index += 1;
+            let mut mask = RivObject::new(154);
+            set_name(&mut mask, node);
+            mask.set(PROP_PARENT_ID, FieldKind::Uint, PropertyValue::Uint(parent_id));
+            if let Some(flags) = node.attrs.get("maskFlags") {
+                mask.set(460, FieldKind::Uint, PropertyValue::Uint(flags.parse().unwrap_or(4)));
+            }
+            if node.attrs.contains_key("resolution") {
+                mask.set(458, FieldKind::Float, PropertyValue::Float(parse_f32(node, "resolution", 1.0, ctx.diagnostics)));
+            }
+            let object_index = file.objects.len();
+            file.objects.push(mask);
+            if let Some(source) = node.attrs.get("source") {
+                ctx.pending.push(Pending::Id { object: object_index, key: 459, name: source.clone(), node: node.clone() });
+            }
+            crate::data::compile_bind_children(node, "LayerMask", file, ctx);
+        }
         "GroupEffect" => {
             let index = *next_index;
             *next_index += 1;

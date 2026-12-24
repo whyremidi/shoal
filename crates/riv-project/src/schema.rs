@@ -89,7 +89,29 @@ fn phase1_types() -> Vec<SchemaType> {
     types.extend(phase4_layout_types());
     types.extend(phase4_audio_types());
     types.extend(phase4_data_types());
+    types.extend(phase5_gpu_types());
     types
+}
+
+fn phase5_gpu_types() -> Vec<SchemaType> {
+    vec![
+        ty("BitmapCache", 136, vec![
+            prop("resolution", 417, "float", true, true),
+            prop("cacheFlags", 418, "uint", false, false),
+        ]),
+        ty("LayerMask", 154, vec![
+            prop("sourceId", 459, "id", false, false),
+            prop("maskFlags", 460, "uint", false, false),
+            prop("resolution", 458, "float", true, true),
+        ]),
+        ty("Feather", 533, vec![
+            prop("space", 748, "uint", false, false),
+            prop("strength", 749, "float", true, true),
+            prop("offsetX", 750, "float", true, true),
+            prop("offsetY", 751, "float", true, true),
+            prop("inner", 752, "bool", false, false),
+        ]),
+    ]
 }
 
 fn phase4_data_types() -> Vec<SchemaType> {

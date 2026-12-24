@@ -45,7 +45,17 @@
 #include "utils/no_op_factory.hpp"
 #include "utils/no_op_renderer.hpp"
 
+#include "rive/assets/script_asset.hpp"
+#include "rive/assets/shader_asset.hpp"
+#include "rive/bitmap_cache.hpp"
+#include "rive/layer_mask.hpp"
+#include "rive/layout/n_slicer.hpp"
+#include "rive/nested_artboard.hpp"
+#include "rive/shapes/mesh.hpp"
+#include "rive/shapes/paint/paint_image.hpp"
+
 #include <rive/renderer/cmd/deferred_canvas_host.hpp>
+#include <rive/renderer/cmd/deferred_host.hpp>
 #include <rive/renderer/gl/render_context_gl_impl.hpp>
 #include <rive/renderer/gl/render_target_gl.hpp>
 #include <rive/renderer/render_canvas.hpp>
@@ -87,8 +97,21 @@ void set_error(char* err, size_t err_len, const std::string& message)
     }
 }
 
+// Matches riv_runtime::GpuCanvas.
+enum GpuCanvas : int
+{
+    kGpuCanvasNotNeeded = 0,
+    kGpuCanvasOn = 1,
+    kGpuCanvasDisabled = 2,
+    kGpuCanvasNoDevice = 3,
+};
+
 struct Player
 {
+    // Declared first so both outlive everything the file records through them.
+    std::unique_ptr<cmd::DeferredSession> session;
+    std::unique_ptr<cmd::DeferredInlineHost> recorder;
+    GpuCanvas gpuCanvas = kGpuCanvasNotNeeded;
     rcp<File> file;
     std::unique_ptr<ArtboardInstance> artboard;
     std::unique_ptr<LinearAnimationInstance> animation;
@@ -906,9 +929,9 @@ private:
 class HostFactory : public Factory
 {
 public:
-    explicit HostFactory(gpu::RenderContext* context) : m_context(context) {}
+    HostFactory(gpu::RenderContext* context, bool offscreen) : m_context(context), m_offscreen(offscreen) {}
 
-    cmd::DeferredCanvasHost* canvasContentHost() override { return &m_host; }
+    cmd::DeferredCanvasHost* canvasContentHost() override { return m_offscreen ? &m_host : nullptr; }
     Factory* renderContext() override { return m_context; }
 
     rcp<RenderBuffer> makeRenderBuffer(RenderBufferType type, RenderBufferFlags flags, size_t size) override
@@ -937,10 +960,94 @@ public:
 
 private:
     gpu::RenderContext* m_context;
+    bool m_offscreen;
     ImmediateCanvasHost m_host;
 };
 
 std::unique_ptr<HostFactory> g_hostFactory;
+// For enable_gpu_canvas = false: artboard features draw without their offscreen canvases.
+std::unique_ptr<HostFactory> g_onscreenFactory;
+
+class ScreenSink final : public cmd::HostFrameSink
+{
+public:
+    ScreenSink(const gpu::RenderContext::FrameDescriptor& frame, bool replayOre)
+        : cmd::HostFrameSink(true, frame.clearColor, 0, replayOre), m_frame(frame)
+    {
+        m_screenMode.msaaSampleCount = frame.msaaSampleCount;
+    }
+
+    gpu::RenderContext* renderContext() override { return g_renderContext.get(); }
+
+    Renderer* beginScreen(uint64_t, bool clear, uint32_t color) override
+    {
+        auto frame = m_frame;
+        frame.loadAction = clear ? gpu::LoadAction::clear : gpu::LoadAction::preserveRenderTarget;
+        frame.clearColor = color;
+        g_renderContext->beginFrame(frame);
+        m_renderer = std::make_unique<RiveRenderer>(g_renderContext.get());
+        return m_renderer.get();
+    }
+
+private:
+    gpu::RenderContext::FrameDescriptor m_frame;
+    std::unique_ptr<RiveRenderer> m_renderer;
+};
+
+// Luau keeps each method name a script calls as a whole entry in the bytecode's
+// string table, behind its length byte.
+bool calls_canvas_api(Span<uint8_t> bytecode)
+{
+    for (const std::string& entry : {std::string("\x06" "canvas"), std::string("\x09" "gpuCanvas")})
+    {
+        if (std::search(bytecode.begin(), bytecode.end(), entry.begin(), entry.end()) != bytecode.end())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool needs_gpu_canvas(const File& file)
+{
+    for (const auto& asset : file.assets())
+    {
+        if (asset->is<ShaderAsset>() ||
+            (asset->is<ScriptAsset>() && calls_canvas_api(asset->as<ScriptAsset>()->moduleBytecode())))
+        {
+            return true;
+        }
+    }
+    for (size_t i = 0; i < file.artboardCount(); ++i)
+    {
+        Artboard* artboard = file.artboard(i);
+        if (!artboard)
+        {
+            continue;
+        }
+        for (Core* object : artboard->objects())
+        {
+            if (!object)
+            {
+                continue;
+            }
+            if (object->is<BitmapCache>() || object->is<LayerMask>() ||
+                (object->is<PaintImage>() && object->as<PaintImage>()->sourceArtboard() != nullptr))
+            {
+                return true;
+            }
+            if (object->is<Mesh>() || object->is<NSlicer>())
+            {
+                auto* parent = object->as<Component>()->parent();
+                if (parent && parent->is<NestedArtboard>())
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
 
 bool ensure_gl()
 {
@@ -1008,7 +1115,8 @@ bool ensure_gl()
         g_error = "Rive Renderer GL context failed";
         return false;
     }
-    g_hostFactory = std::make_unique<HostFactory>(g_renderContext.get());
+    g_hostFactory = std::make_unique<HostFactory>(g_renderContext.get(), true);
+    g_onscreenFactory = std::make_unique<HostFactory>(g_renderContext.get(), false);
     return true;
 }
 
@@ -1072,43 +1180,74 @@ void* rive_stack_load_with_assets(
     const uint8_t* bytes,
     size_t len,
     const char* asset_dir,
+    int allow_gpu_canvas,
     char* err,
     size_t err_len);
 
 void* rive_stack_load(const uint8_t* bytes, size_t len, char* err, size_t err_len)
 {
-    return rive_stack_load_with_assets(bytes, len, nullptr, err, err_len);
+    return rive_stack_load_with_assets(bytes, len, nullptr, 1, err, err_len);
+}
+
+int rive_stack_gpu_canvas(const void* raw)
+{
+    auto* player = static_cast<const Player*>(raw);
+    return player ? player->gpuCanvas : kGpuCanvasNotNeeded;
 }
 
 void* rive_stack_load_with_assets(
     const uint8_t* bytes,
     size_t len,
     const char* asset_dir,
+    int allow_gpu_canvas,
     char* err,
     size_t err_len)
 {
+    // The runtime printf()s script output and errors; the host's stdout carries JSON.
+    stdout = stderr;
     if (!bytes || len == 0)
     {
         set_error(err, err_len, "empty riv bytes");
         return nullptr;
     }
     static NoOpFactory fallbackFactory;
-    Factory* factory = &fallbackFactory;
-    if (ensure_gl() && g_hostFactory)
-    {
-        factory = g_hostFactory.get();
-    }
+    const bool gl = ensure_gl();
     ImportResult result = ImportResult::success;
     rcp<FileAssetLoader> loader;
     if (asset_dir && asset_dir[0])
     {
         loader = make_rcp<DirectoryAssetLoader>(asset_dir);
     }
-    auto file = File::import(
-        Span<const uint8_t>(bytes, len),
-        factory,
-        &result,
-        loader ? loader.get() : nullptr);
+    auto import_with = [&](Factory* factory) {
+        return File::import(Span<const uint8_t>(bytes, len), factory, &result, loader ? loader.get() : nullptr);
+    };
+    std::unique_ptr<cmd::DeferredSession> session;
+    GpuCanvas gpu_canvas = kGpuCanvasNotNeeded;
+    auto file = import_with(gl ? static_cast<Factory*>(g_hostFactory.get()) : &fallbackFactory);
+    if (file && result == ImportResult::success && needs_gpu_canvas(*file))
+    {
+        ore::Context* ore = gl ? g_renderContext->ore() : nullptr;
+        if (!allow_gpu_canvas)
+        {
+            gpu_canvas = kGpuCanvasDisabled;
+            if (gl)
+            {
+                file = import_with(g_onscreenFactory.get());
+            }
+        }
+        else if (ore == nullptr)
+        {
+            gpu_canvas = kGpuCanvasNoDevice;
+        }
+        else
+        {
+            // Layer masks and script canvases only work through a recording session.
+            gpu_canvas = kGpuCanvasOn;
+            session = std::make_unique<cmd::DeferredSession>(ore::ReplayCaps::from(*ore));
+            session->bindRenderContext(g_renderContext.get());
+            file = import_with(session.get());
+        }
+    }
     if (!file || result != ImportResult::success)
     {
         set_error(err, err_len, "official runtime failed to import the file");
@@ -1121,6 +1260,13 @@ void* rive_stack_load_with_assets(
         return nullptr;
     }
     auto* player = new Player();
+    player->gpuCanvas = gpu_canvas;
+    if (session)
+    {
+        player->recorder = std::make_unique<cmd::DeferredInlineHost>();
+        player->recorder->bindSession(session.get());
+        player->session = std::move(session);
+    }
     player->file = file;
     player->artboard = std::move(artboard);
     player->bytes.assign(bytes, bytes + len);
@@ -1572,41 +1718,62 @@ int rive_stack_draw_rgba_fit(void* raw,
         frame.clearColor = 0xff1d1d1d;
         frame.msaaSampleCount = 1;
         g_renderContext->releaseResources();
-        g_frame = frame;
-        g_frameTarget = target.get();
-        g_renderContext->beginFrame(frame);
-        g_frameOpen = true;
 
-        RiveRenderer renderer(g_renderContext.get());
-        g_liveRenderer = &renderer;
-        renderer.save();
-        AABB artboardBounds(0, 0, artboard->width(), artboard->height());
-        AABB frameBounds(0, 0, static_cast<float>(width), static_cast<float>(height));
-        Fit drawFit = Fit::contain;
-        switch (fit)
-        {
-            case 0: drawFit = Fit::fill; break;
-            case 2: drawFit = Fit::cover; break;
-            case 3: drawFit = Fit::fitWidth; break;
-            case 4: drawFit = Fit::fitHeight; break;
-            case 5: drawFit = Fit::none; break;
-            case 6: drawFit = Fit::scaleDown; break;
-            case 7: drawFit = Fit::layout; break;
-            default: drawFit = Fit::contain; break;
-        }
-        renderer.transform(
-            computeAlignment(drawFit, Alignment::center, frameBounds, artboardBounds));
-        artboard->draw(&renderer);
-        renderer.restore();
-        g_liveRenderer = nullptr;
+        auto draw = [&](Renderer& renderer) {
+            renderer.save();
+            AABB artboardBounds(0, 0, artboard->width(), artboard->height());
+            AABB frameBounds(0, 0, static_cast<float>(width), static_cast<float>(height));
+            Fit drawFit = Fit::contain;
+            switch (fit)
+            {
+                case 0: drawFit = Fit::fill; break;
+                case 2: drawFit = Fit::cover; break;
+                case 3: drawFit = Fit::fitWidth; break;
+                case 4: drawFit = Fit::fitHeight; break;
+                case 5: drawFit = Fit::none; break;
+                case 6: drawFit = Fit::scaleDown; break;
+                case 7: drawFit = Fit::layout; break;
+                default: drawFit = Fit::contain; break;
+            }
+            renderer.transform(
+                computeAlignment(drawFit, Alignment::center, frameBounds, artboardBounds));
+            artboard->draw(&renderer);
+            renderer.restore();
+        };
+        auto flush = [&]() { g_renderContext->flush({.renderTarget = target.get()}); };
 
-        if (g_frameOpen)
+        if (player->recorder)
         {
-            g_renderContext->flush({.renderTarget = target.get()});
-            g_frameOpen = false;
+            player->recorder->beginRecord(true, frame.clearColor);
+            draw(*player->recorder->screenRenderer());
+            ScreenSink sink(frame, player->recorder->replayOre());
+            player->recorder->replayInline(sink, flush);
+            if (!sink.began())
+            {
+                sink.beginScreenFrame(0);
+                flush();
+            }
         }
-        g_frameTarget = nullptr;
-        g_compositeRenderer.reset();
+        else
+        {
+            g_frame = frame;
+            g_frameTarget = target.get();
+            g_renderContext->beginFrame(frame);
+            g_frameOpen = true;
+
+            RiveRenderer renderer(g_renderContext.get());
+            g_liveRenderer = &renderer;
+            draw(renderer);
+            g_liveRenderer = nullptr;
+
+            if (g_frameOpen)
+            {
+                flush();
+                g_frameOpen = false;
+            }
+            g_frameTarget = nullptr;
+            g_compositeRenderer.reset();
+        }
         glFinish();
         target->bindDestinationFramebuffer(GL_READ_FRAMEBUFFER);
         glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);

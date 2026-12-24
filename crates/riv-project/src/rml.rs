@@ -50,6 +50,8 @@ const KNOWN_TYPES: &[&str] = &[
     "DashPath",
     "Dash",
     "Feather",
+    "BitmapCache",
+    "LayerMask",
     "GroupEffect",
     "TargetEffect",
     "DrawRules",
@@ -452,6 +454,8 @@ fn known_attr(ty: &str, key: &str) -> bool {
             | ("DashPath", "offset")
             | ("Dash", "length")
             | ("Feather", "strength" | "offsetX" | "offsetY" | "inner" | "space")
+            | ("BitmapCache", "resolution" | "cacheFlags")
+            | ("LayerMask", "source" | "maskFlags" | "resolution")
             | ("TargetEffect", "target")
             | ("DrawRules", "target")
             | ("DrawTarget", "target" | "placement")

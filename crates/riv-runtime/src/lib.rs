@@ -21,9 +21,11 @@ extern "C" {
         bytes: *const u8,
         len: usize,
         asset_dir: *const c_char,
+        allow_gpu_canvas: c_int,
         err: *mut c_char,
         err_len: usize,
     ) -> *mut RawPlayer;
+    fn rive_stack_gpu_canvas(player: *const RawPlayer) -> c_int;
     fn rive_stack_select_artboard(player: *mut RawPlayer, name: *const c_char) -> c_int;
     fn rive_stack_hit_name(player: *const RawPlayer, out: *mut c_char, out_len: usize) -> c_int;
     fn rive_stack_free(player: *mut RawPlayer);
@@ -155,6 +157,17 @@ impl std::fmt::Display for RuntimeError {
 
 impl std::error::Error for RuntimeError {}
 
+/// How a loaded file relates to GPU Canvas, the offscreen GPU features.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GpuCanvas {
+    NotNeeded,
+    On,
+    /// The file needs it and the caller did not allow it.
+    Disabled,
+    /// The file needs it and this host has no GPU render context.
+    NoDevice,
+}
+
 pub fn runtime_available() -> bool {
     unsafe { rive_stack_runtime_available() == 1 }
 }
@@ -167,10 +180,14 @@ unsafe impl Send for NativePlayer {}
 
 impl NativePlayer {
     pub fn load(bytes: &[u8]) -> Result<Self, RuntimeError> {
-        Self::load_with_assets(bytes, None)
+        Self::load_with_assets(bytes, None, true)
     }
 
-    pub fn load_with_assets(bytes: &[u8], asset_dir: Option<&str>) -> Result<Self, RuntimeError> {
+    pub fn load_with_assets(
+        bytes: &[u8],
+        asset_dir: Option<&str>,
+        allow_gpu_canvas: bool,
+    ) -> Result<Self, RuntimeError> {
         if !runtime_available() {
             return Err(RuntimeError {
                 message: last_error_or("MIT runtime is not linked"),
@@ -183,6 +200,7 @@ impl NativePlayer {
                 bytes.as_ptr(),
                 bytes.len(),
                 dir.as_ptr(),
+                c_int::from(allow_gpu_canvas),
                 err.as_mut_ptr() as *mut c_char,
                 err.len(),
             )
@@ -193,6 +211,15 @@ impl NativePlayer {
             });
         }
         Ok(Self { raw })
+    }
+
+    pub fn gpu_canvas(&self) -> GpuCanvas {
+        match unsafe { rive_stack_gpu_canvas(self.raw) } {
+            1 => GpuCanvas::On,
+            2 => GpuCanvas::Disabled,
+            3 => GpuCanvas::NoDevice,
+            _ => GpuCanvas::NotNeeded,
+        }
     }
 
     pub fn select_artboard(&mut self, name: &str) -> Result<(), RuntimeError> {

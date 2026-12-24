@@ -1,7 +1,7 @@
 //! Minimal preview editor. It is not a visual authoring tool.
 
 use riv_format::write_riv;
-use riv_player::{write_png, Player};
+use riv_player::{write_png, HostFlags, Player};
 use riv_project::{compile_project, parse_project_rml};
 use std::fs;
 use std::io::{Read, Write};
@@ -150,10 +150,17 @@ fn page(project: &Path, request: &str) -> String {
     let mut image = String::new();
     if Player::runtime_linked() {
         let bytes = write_riv(&compiled.file);
-        let artboard = riv_project::load_manifest(project)
-            .ok()
-            .map(|manifest| manifest.default_artboard);
-        if let Ok(mut player) = Player::load_with_assets(&bytes, Some(project), artboard.as_deref()) {
+        let manifest = riv_project::load_manifest(project).ok();
+        let flags = manifest.as_ref().map(|manifest| HostFlags {
+            enable_gpu_canvas: manifest.gpu.enable_gpu_canvas,
+        });
+        let artboard = manifest.map(|manifest| manifest.default_artboard);
+        if let Ok(mut player) = Player::load_with_flags(
+            &bytes,
+            Some(project),
+            artboard.as_deref(),
+            flags.unwrap_or_default(),
+        ) {
             if let Ok(frame) = player.screenshot(0.0, 400, 400, 1) {
                 let _ = write_png(&shot, &frame);
                 image = format!("<img alt=\"preview\" src=\"/.preview.png\" width=\"400\" height=\"400\">");
