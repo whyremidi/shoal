@@ -266,7 +266,8 @@ fn has_wasm_module(file: &RivFile) -> bool {
     file.objects.iter().enumerate().any(|(index, object)| {
         object.type_key == SCRIPT_MODULE_ASSET
             && object.property(LANGUAGE).and_then(|p| p.value.as_uint()) == Some(1)
-            && contents_after(file, index).is_some_and(|bytes| bytes.starts_with(b"\0asm"))
+            // The runtime strips a header byte (0: unsigned) before the wasm magic.
+            && contents_after(file, index).is_some_and(|bytes| bytes.starts_with(b"\0\0asm"))
     })
 }
 
